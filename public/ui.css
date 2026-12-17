@@ -112,3 +112,5 @@ dialog::backdrop{background:#0b0a19a8;backdrop-filter:blur(4px)}
 #event,#line,#turn{overflow-wrap:anywhere}
 @media(max-height:720px){#felt:after{display:none}.seat .avatar{width:26px;height:26px}}
 @media(max-height:560px){.seat .avatar{display:none}}
+#table::backdrop{background:#131328;backdrop-filter:none}
+.secret{font:600 17px/1.7 monospace;user-select:all;overflow-wrap:anywhere;color:#ffe2ad}

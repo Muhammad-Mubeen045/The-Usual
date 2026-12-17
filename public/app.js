@@ -48,7 +48,7 @@ save();
 let audio;
 function tone(freq=480,ms=60,strong=false){
   if(strong&&prefs.haptics&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(18);
-  if(!prefs.sound||!audio)return;
+  if(!prefs.sound||!audio||document.hidden)return;
   const osc=audio.createOscillator(),vol=audio.createGain(),t=audio.currentTime;
   osc.connect(vol).connect(audio.destination);osc.frequency.value=freq;
   osc.frequency.exponentialRampToValueAtTime(freq*.75,t+ms/1000);
@@ -94,12 +94,12 @@ function speak(p,text){
 $('wave').onclick=()=>{
   tone(620,115,true);wave(me);
   if(room)send('wave');
-  else setTimeout(()=>{if(!room)wave(people[1]);},550);
+  else setTimeout(()=>{if(!room&&people[1])wave(people[1]);},550);
 };
 let prev=0,stickId;
 function frame(now){
   requestAnimationFrame(frame);
-  if(board.open || now-prev< (prefs.quality==='eco'?31:14))return;
+  if(board.open || (sheet.open&&prev) || now-prev< (prefs.quality==='eco'?31:14))return;
   const dt=Math.min(.05,(now-prev)/1000);prev=now;
   for(const a of people){
     let dx=0,dy=0;
@@ -206,7 +206,7 @@ function syncRoom(next){
     if(board.open&&!sheet.open)tell(m.name+' · '+m.text.slice(0,50));
   }
   if(mode==='chat'&&sheet.open)fillChat();
-  if(mode==='crew'&&sheet.open&&(!old||old.code!==next.code||old.players.length!==people.length))crew();
+  if(mode==='crew'&&sheet.open&&(!old||old.code!==next.code||old.players.length!==people.length||!!old.game!==!!next.game))crew();
   if(next.game){
     const fresh=next.game.round!==game?.round;
     if(fresh||game.seq!==next.game.seq){
@@ -227,6 +227,10 @@ function connected(data){
   if(!user)return;
   syncRoom(data.room);
   const stream=channel=new EventSource('/api/events');
+  stream.addEventListener('replaced',()=>{
+    if(stream!==channel)return;
+    signOut();tell('This account is now playing in another window.');
+  });
   stream.onopen=()=>{connection=true;updateHud();};
   stream.onmessage=e=>{if(channel===stream)syncRoom(JSON.parse(e.data));};
   stream.onerror=async()=>{
@@ -246,7 +250,14 @@ function field(title,type,place,complete){
   input.type=type;input.placeholder=place;input.required=true;input.autocomplete=complete;
   label.append(input);return [label,input];
 }
-function login(signup=false){
+function showRecovery(code){
+  const secret=el('div',code,'inset secret');
+  show('Save your recovery code','recovery',
+    p('Save this code in your password manager. It can reset your passphrase. Never send it to someone else.'),
+    secret,p('Shown once. A reset replaces the code and signs out other devices.'),
+    button('I’ve saved it',crew,'gold'));
+}
+function login(signup=false,reset=false){
   if(bundled){
     show('Private rooms','account',p('Play here offline, or connect to a laptop running The Usual over USB.'),
       p('On your laptop, start the server and run adb reverse tcp:8787 tcp:8787.'),
@@ -257,17 +268,22 @@ function login(signup=false){
   [b,pass]=field('Passphrase','password','15–128 characters',signup?'new-password':'current-password');
   name.minLength=3;name.maxLength=18;name.pattern='[A-Za-z0-9_]{3,18}';name.autocapitalize='none';
   pass.minLength=15;pass.maxLength=128;
-  const submit=el('button',signup?'Create account':'Sign in','gold');
+  const submit=el('button',reset?'Reset passphrase':signup?'Create account':'Sign in','gold');
+  const [codeLabel,code]=field('Recovery code','text','Your saved code','off');
+  if(reset){
+    pass.autocomplete='new-password';
+    f.append(codeLabel);
+  }
   f.append(a,b,submit);
   f.onsubmit=async e=>{
     e.preventDefault();submit.disabled=true;
-    try{const data=await api(signup?'signup':'login',{name:name.value.trim(),password:pass.value});
-      pass.value='';connected(data);crew();
+    try{const data=await api(reset?'recover':signup?'signup':'login',{name:name.value.trim(),password:pass.value,code:reset?code.value.trim():undefined});
+      pass.value=code.value='';connected(data);if(data.recovery)showRecovery(data.recovery);else crew();
     }catch(e){tell(e.message);}finally{submit.disabled=false;}
   };
-  show(signup?'Create account':'Sign in','account',
-    p(signup?'Use a nickname. Save your passphrase somewhere safe. This test build has no password reset.':'Enter a private rooftop with up to five friends.'),
-    f,button(signup?'I have an account':'Create account',()=>login(!signup)),privacy());
+  show(reset?'Recover account':signup?'Create account':'Sign in','account',
+    p(reset?'Provide your saved recovery code and choose a new passphrase.':signup?'Use a nickname. You’ll get a recovery code when you sign up.':'Enter a private rooftop with up to five friends.'),
+    f,button(signup||reset?'I have an account':'Create account',()=>login(!signup&&!reset)),...(!signup&&!reset?[button('Forgot passphrase?',()=>login(false,true))]:[]),privacy());
 }
 function crew(){
   if(!user){login();return;}

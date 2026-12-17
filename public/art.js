@@ -275,7 +275,7 @@ export function createScene(canvas) {
 
 export function paintFace(canvas,look) {
   c=canvas.getContext('2d');
-  c.save();c.translate(50,200);c.scale(1.72,1.72);
+  c.save();c.translate(50,173);c.scale(2.3,2.3);
   person({x:0,y:0,look,name:'',waving:0},200,false);
   c.restore();
 }

@@ -31,9 +31,9 @@ export function makeServer({file=':memory:',origin,proxy=false}) {
     }
     if(++entry.n>max)fail(429,'Slow down and try again shortly.');
   }
-  function closeStream(id) {
+  function closeStream(id,replaced=false) {
     const s=streams.get(id);
-    if(s){streams.delete(id);s.res.end();}
+    if(s){streams.delete(id);s.res.end(replaced?'event: replaced\ndata: {}\n\n':'');}
   }
   const world=rooms(auth,id=>{
     const s=streams.get(id);
@@ -79,7 +79,7 @@ export function makeServer({file=':memory:',origin,proxy=false}) {
       }
       if(action==='events'&&req.method==='GET'&&user){
         limit('event:'+user.id,40);
-        closeStream(user.id);
+        closeStream(user.id,true);
         res.writeHead(200,{'Content-Type':'text/event-stream','X-Accel-Buffering':'no'});
         const s={res,token};streams.set(user.id,s);
         res.on('close',()=>{if(streams.get(user.id)===s)streams.delete(user.id);});
@@ -95,14 +95,15 @@ export function makeServer({file=':memory:',origin,proxy=false}) {
       }
       let b;try{b=JSON.parse(data);}catch{fail(400,'Invalid JSON.');}
       if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'Invalid action.');
-      if(action==='signup'||action==='login'){
+      if(['signup','login','recover'].includes(action)){
         limit('auth:'+ip,24,300000);
         if(user)fail(409,'Sign out before changing accounts.');
         const name=typeof b.name==='string'?b.name.toLowerCase():'';
         if(name.length<=18)limit('name:'+name+':'+ip,8,300000);
-        const u=await auth.verify(name,b.password,action==='signup');
-        const key=auth.issue(u);closeStream(u.id);
-        setCookie(key);return reply(200,{name:u.name,room:world.state(u.id)});
+        const u=action==='recover'?await auth.reset(name,b.code,b.password):await auth.verify(name,b.password,action==='signup');
+        const key=auth.issue(u);closeStream(u.id,true);
+        if(action==='recover')world.leave(u.id);
+        setCookie(key);return reply(200,{name:u.name,recovery:u.recovery,room:world.state(u.id)});
       }
       if(!user||auth.find(token)?.id!==user.id)fail(401,'Sign in again.');
       limit('player:'+user.id,900);
