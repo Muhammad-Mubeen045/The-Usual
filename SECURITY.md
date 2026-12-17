@@ -1,0 +1,27 @@
+# Security and privacy in the playtest
+
+## Threat model
+
+The server assumes every player controls the code on their own device. It checks authenticated room membership, role, round ID, turn, sequence number and ownership of the submitted card before committing a move. A client receives only its hand, card counts, the public pile size and claims. A challenge reveals the last played card. The server operator can see room data. The network protocol does not provide end-to-end encryption between players.
+
+## Authentication
+
+- Player names are public within a private room. A passphrase needs 15–128 characters. No email, phone number, GPS or live microphone is required.
+- Scrypt uses N=131072, r=8, p=1 and a random salt. Two expensive password operations can run concurrently. Budget memory for the hash operations, the runtime and the database.
+- Each login issues a 256-bit opaque session value. The database stores its hash. The browser cookie is HttpOnly and SameSite Strict, with a Secure host-only prefix on HTTPS. Sessions expire in seven days. The current design allows one session per account. A new login revokes the old session.
+- A single-use random recovery code is displayed to the player. Only its digest is stored. Successful recovery replaces the password, code and session and removes the player from an active room. There is no email support fallback.
+- JSON actions require the configured Origin and Host. No wildcard CORS. A proxy must preserve Host and overwrite X-Real-IP when proxy trust is enabled. Request sizes, invite attempts, messages, password attempts and movement have separate limits. Request limits and rooms are local to one process.
+
+## Data handling
+
+The server keeps private/rooftop.sqlite outside the public asset list. It contains profiles, session digests, blocks, recovery digests and reported text. Protect the host volume and its backups. Room membership, chat history, hands and invite codes are in memory. Chat is capped at 30 messages. A departing player's messages leave the room history. Loss of connectivity allows roughly 60 seconds before cleanup. Departing during play aborts the round. Invites last 30 minutes. A host can rotate them.
+
+Only a deliberate report saves the selected text and the two player IDs, for at most 30 days plus the cleanup interval while the server runs. Reports have no automated reviewer in this build. Assign an operator before inviting outside testers. Blocking removes the person who blocks from the room, and prevents both accounts sharing future rooms. Account deletion requires the passphrase and removes active account records, sessions, blocks and linked reports. Backups require a separate retention and deletion policy before public use.
+
+The browser collection processes photos locally. The wall, saved challenges and portrait can retain separate copies on that device until cleared. Never store secrets in player preferences, screenshots, crash reports, tests or issue descriptions. For a security issue, contact the repository owner privately with the affected version and a redacted reproduction.
+
+## Prior to release
+
+Require a trusted TLS endpoint. Set NODE_ENV=production and PUBLIC_ORIGIN to the exact HTTPS origin with no trailing slash. Keep port 8787 on loopback. Only enable TRUST_LOCAL_PROXY=1 when your single local reverse proxy overwrites X-Real-IP. Disable response buffering for /api/events. Deny arbitrary upstream access. Keep the database on persistent private storage. Test restore, password recovery, report handling, moderation, account deletion, network changes and bandwidth under load before onboarding the public.
+
+This is a limited test. A dedicated security review, production secrets management, abuse response process and published privacy and account deletion pages are outstanding.

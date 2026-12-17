@@ -20,3 +20,16 @@ build/
 *.iml
 .DS_Store
 coverage/
+Unity/[Ll]ibrary/
+Unity/[Tt]emp/
+Unity/[Oo]bj/
+Unity/[Ll]ogs/
+Unity/[Bb]uild*/
+Unity/UserSettings/
+Unity/MemoryCaptures/
+Unity/.vs/
+Unity/.vscode/
+Unity/*.csproj
+Unity/*.sln*
+tests/dotnet/bin/
+tests/dotnet/obj/

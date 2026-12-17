@@ -116,5 +116,9 @@ export function rooms(auth,notify) {
       else if(Date.now()-p.last>60000)leave(id);
     }
   }
-  return {act,state,leave,tick};
+  function touch(id){
+    const p=membership.get(id)?.players.find(p=>p.id===id);
+    if(p)p.last=Date.now();
+  }
+  return {act,state,leave,tick,touch};
 }

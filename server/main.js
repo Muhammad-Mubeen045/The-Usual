@@ -75,6 +75,7 @@ export function makeServer({file=':memory:',origin,proxy=false}) {
       const user=auth.find(token);
       const action=path.slice(5);
       if(action==='session'&&req.method==='GET'){
+        if(user)world.touch(user.id);
         return reply(200,{name:user?.name??null,room:user?world.state(user.id):null});
       }
       if(action==='events'&&req.method==='GET'&&user){
