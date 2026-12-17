@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101417">
+<title>The Usual — Game Night</title>
+<link rel="stylesheet" href="/arcade.css">
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <a class="btn" href="/">‹ Rooftop</a>
+    <div class="top-actions"><div class="mode"><span class="dot"></span>Local</div><button class="player-trigger" id="new-player"><img width="32" height="32" alt="" class="player-portrait">My player</button></div>
+  </header>
+  <main class="layout">
+    <div class="main">
+      <section class="scene" aria-labelledby="scene-title">
+        <button class="wall-frame" id="wall-hotspot" aria-label="Open the rooftop photo frame"><img id="wall-photo" alt="Current rooftop photo"></button>
+        <div class="scene-copy">
+          <p class="location">Lahore · After dark</p>
+          <h1 id="scene-title">Local games</h1>
+          <p>Share one phone or play with bots.</p>
+        </div>
+        <div class="scene-actions">
+          
+          <button class="btn btn-glass" id="open-wall">Photo wall</button>
+          <button class="btn btn-glass" id="games-jump">Games ↓</button>
+        </div>
+      </section>
+      <section id="games" class="catalog">
+  <div class="catalog-heading"><div><h2>Game night</h2><p class="hint">Play here with bots or share one device.</p></div>
+    <button class="toggle" id="saved"><span id="saved-label">Saved shot</span> ↗</button>
+  </div>
+  <div class="tile-grid">
+    <button class="game-tile" data-table="thulla" id="thulla-open"><span class="game-symbol">♠</span><strong>Thulla</strong><small>2–6 · Follow suit</small></button>
+    <button class="game-tile" data-table="bluff"><span class="game-symbol">?</span><strong>Bluff</strong><small>2–6 · Call a claim</small></button>
+    <button class="game-tile" data-table="high"><span class="game-symbol">K</span><strong>High Cut</strong><small>2–6 · Simple cards</small></button>
+    <button class="game-tile" data-table="shift"><span class="game-symbol">♦</span><strong>Night Shift</strong><small>2–6 · Match colours</small></button>
+    <button class="game-tile" id="carrom-open"><span class="game-symbol">◉</span><strong>Carrom</strong><small>1, 2 or 4 · Pocket coins</small></button>
+    <button class="game-tile" id="hunt-open"><span class="game-symbol">⌖</span><strong>Photo Challenger</strong><small>2–6 · Find the detail</small></button>
+    <button class="game-tile" id="practice"><span class="game-symbol">◎</span><strong>Edge Shot</strong><small>1–4 · Aim for gold</small></button>
+    <button class="game-tile" id="tennis-open"><span class="game-symbol">◒</span><strong>Table Tennis</strong><small>1–2 · First to seven</small></button>
+    <button class="game-tile" id="party-open"><span class="game-symbol">✦</span><strong>Truth or Dare</strong><small>2–6 · Pass the phone</small></button>
+  </div>
+</section>
+    </div>
+    </main>
+</div>
+
+<dialog id="studio" aria-labelledby="studio-title">
+  <div class="dialog-head">
+    <div><h2 id="studio-title">My player</h2><p class="helper">Make a block portrait for your local card games.</p></div>
+    <form method="dialog"><button class="icon-btn" aria-label="Close player editor">✕</button></form>
+  </div>
+  <div class="studio-grid">
+    <div class="studio-preview">
+      <canvas id="pixel-player" width="48" height="48" aria-label="Block character preview. Drag your selfie to centre your face."></canvas>
+      <p id="player-tip" role="status" class="helper">Use a front-facing selfie or personalize the preset.</p>
+    </div>
+    <div class="player-styles">
+      <input type="file" id="player-file" accept="image/png,image/jpeg,image/webp" hidden>
+      <button class="btn" type="button" id="pick-selfie">Choose selfie</button>
+      <label>Zoom <input type="range" id="face-zoom" min="1" max="5" step=".025" value="1.25" disabled></label>
+      <label>Character style
+        <select id="portrait-style"><option value="blocks">Block character</option><option value="pixels">Pixel selfie</option></select>
+      </label>
+      <label id="cut-label">Hair &amp; beard
+        <select id="cut"><option value="short">Short hair</option><option value="beard">Short with beard</option><option value="long">Long hair</option><option value="buzz">Close cut</option></select>
+      </label>
+      <label>Jacket
+        <select id="coat">
+          <option value="olive">Olive</option><option value="slate">Midnight blue</option>
+          <option value="sand">Sandstone</option><option value="brick">Brick red</option>
+        </select>
+      </label>
+      <label>Headwear
+        <select id="hat"><option value="none">None</option><option value="cap">Black cap</option><option value="beanie">Knitted beanie</option></select>
+      </label>
+      <label class="switch-line"><input id="specs" type="checkbox"> Dark frames</label>
+    </div>
+  </div>
+  <div class="row spread studio-apply">
+    <button class="btn" id="reset-player">Use preset</button>
+    <button class="btn btn-primary" id="apply-player">Save player</button>
+  </div>
+  <p class="hint" style="margin-top:10px">Your selfie stays on this device. Saving keeps a tiny block portrait and style settings in this browser.</p>
+</dialog>
+
+<dialog id="thulla" aria-labelledby="thulla-title">
+  <div class="dialog-head">
+    <div><h2 id="thulla-title">Card table</h2><p class="helper" id="table-mode"></p></div>
+    <form method="dialog"><button class="icon-btn" aria-label="Close card table">✕</button></form>
+  </div>
+  <div class="row settings">
+    <label>Seats <select id="card-count" aria-label="Card players"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option></select></label>
+    <label>Mode <select id="card-mode"><option value="bots">Play with bots</option><option value="pass">Pass the phone</option></select></label>
+    <button class="btn btn-primary" id="deal">New deal</button>
+  </div>
+  <details class="table-info"><summary>House rules</summary><p id="card-rules"></p></details>
+  <div class="card-table">
+    <div class="bot-line" id="opponents"></div>
+    <div id="trick-pile"></div>
+    <p id="trick-state" role="status"></p><p id="trick-log"></p>
+  </div>
+  <div class="card-meta">
+    <div class="table-user" id="my-hand-meta"><img class="player-portrait" alt="" width="33" height="33"><div><strong id="active-player">You</strong><small id="my-count"></small></div></div>
+    <span id="trick-counter"></span>
+  </div>
+  <div id="card-actions" class="row"></div>
+  <div class="player-hand" id="my-cards"></div>
+</dialog>
+<dialog id="carrom" aria-labelledby="carrom-title">
+  <div class="dialog-head"><div><h2 id="carrom-title">Carrom</h2><p class="helper">Rooftop rules · Drag back from the striker to shoot.</p></div>
+    <form method="dialog"><button class="icon-btn" aria-label="Close carrom">✕</button></form></div>
+  <div class="row spread settings"><label>Seats <select id="carrom-count"><option value="1">Solo practice</option><option value="2">2 players</option><option value="4">4 players · pairs</option></select></label><button class="btn" id="rack">New board</button></div>
+  <div class="hud"><strong id="coin-turn"></strong><span id="coin-score"></span></div>
+  <canvas width="540" height="540" id="carrom-board" class="play-surface" aria-label="Carrom. Drag back from the gold striker or use the shot controls."></canvas>
+  <p id="coin-result" class="readout" role="status"></p>
+  <div class="row settings">
+    <label>Position <input type="range" id="base-x" min="107" max="433" value="270"></label>
+    <label>Aim <input type="range" id="base-angle" min="-76" max="76" value="0"></label>
+    <label>Power <input type="range" id="base-power" min="1" max="100" value="73"></label>
+    <button id="strike" class="btn btn-primary">Strike</button>
+  </div>
+  <p class="hint">Pocket any coin for 1 point or the red queen for 3. Score to shoot again. A striker foul cancels the shot’s points and costs 1. Pass the phone after a miss. In pairs, seats 1 and 3 face seats 2 and 4.</p>
+</dialog>
+<dialog id="tennis" aria-labelledby="tennis-title">
+  <div class="dialog-head"><div><h2 id="tennis-title">Table Tennis</h2><p class="helper">Drag across your half to move. First to 7 wins.</p></div>
+    <form method="dialog"><button class="icon-btn" aria-label="Close tennis">✕</button></form></div>
+  <div class="row spread settings"><label>Opponent <select id="rival"><option value="cpu">Computer</option><option value="friend">Friend at top</option></select></label><button id="tennis-reset" class="btn">Restart</button></div>
+  <div class="hud"><span id="tennis-score"></span><button id="serve" class="btn btn-primary">Serve</button></div>
+  <canvas id="court" width="400" height="510" class="play-surface" aria-label="Table tennis court"></canvas>
+  <p id="rally-state" class="readout" role="status"></p><p class="hint">You play at the bottom. Keyboard controls use ← and → below, A and D above. Two players can also touch their own halves at the same time.</p>
+</dialog>
+<dialog id="hunt" aria-labelledby="hunt-title">
+  <div class="dialog-head"><div><h2 id="hunt-title">Photo Challenger</h2><p class="helper">Hide a detail. Closest guess wins. With two players, get within 30 pixels.</p></div>
+  <form method="dialog"><button class="icon-btn" aria-label="Close photo challenge">✕</button></form></div>
+  <div class="row spread settings"><label>Players <select id="hunt-count"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+    <button id="hunt-new" class="btn">Use wall photo</button><button id="hunt-load" class="btn">Load saved</button><button id="hunt-delete" class="btn">Clear saved</button></div>
+  <p id="hunt-status" class="readout" role="status"></p>
+  <canvas id="hunt-view" width="600" height="420" class="play-surface" aria-label="Tap a point on the picture"></canvas>
+  <div id="hunt-edit"><label for="hunt-clue">Your clue</label><input class="text-field" id="hunt-clue" maxlength="100" placeholder="Where is our usual meeting spot?"></div>
+  <div class="row spread"><span class="hint" id="hunt-info"></span><button class="btn btn-primary" id="hunt-next">Save &amp; hide</button></div>
+  <p class="hint">Choose a picture on the Photo wall. Saving a clue keeps a separate copy here until you replace it or tap Clear saved.</p>
+</dialog>
+<dialog id="party" aria-labelledby="party-title">
+  <div class="dialog-head"><div><h2 id="party-title">Truth or Dare</h2><p class="helper">Pass the phone between friends. Anyone can skip.</p></div>
+  <form method="dialog"><button class="icon-btn" aria-label="Close truth or dare">✕</button></form></div>
+  <div class="row spread settings"><label>Players <select id="party-count"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label><button id="party-new" class="btn">New circle</button></div>
+  <div class="party-panel">
+    <p class="location" id="party-turn"></p>
+    <p id="party-prompt" role="status"></p>
+    <div class="row" id="party-choices"><button id="truth" class="btn btn-primary">Truth</button><button id="dare" class="btn">Dare</button></div>
+    <div class="row"><button class="btn btn-primary" id="party-done">Done · Pass on</button><button class="btn" id="party-skip">Skip turn</button></div>
+  </div>
+  <p class="hint" id="party-stats"></p>
+</dialog>
+
+<dialog id="photo-dialog" aria-labelledby="photo-title">
+  <div class="dialog-head">
+    <div><h2 id="photo-title">Photo wall</h2><p class="helper">Frame a photo for Photo Challenger or Edge Shot.</p></div>
+    <form method="dialog"><button class="icon-btn" aria-label="Close photo wall">✕</button></form>
+  </div>
+  <div class="dialog-body">
+    <div class="preview-frame"><canvas id="photo-preview" width="560" height="500" aria-label="Photo crop preview. Drag the photo to reposition it."></canvas></div>
+    <div class="row">
+      <input type="file" id="photo-file" accept="image/png,image/jpeg,image/webp" hidden>
+      <button class="btn" type="button" id="choose-photo">Choose photo</button>
+      <button class="btn" type="button" id="fit" aria-pressed="false">Fit</button>
+      <button class="btn" type="button" id="fill" aria-pressed="true">Fill</button>
+      <button class="btn" type="button" id="rotate">Rotate</button>
+      <label>Zoom <input id="zoom" type="range" min="1" max="3" step=".02" value="1"></label>
+    </div>
+    <p class="hint" id="photo-status" role="status">Drag inside the frame to reposition the photo.</p>
+    <div class="row spread">
+      <button class="btn" id="reset-photo">Use rooftop photo</button>
+      <button class="btn btn-primary" id="hang">Hang photo</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="game-dialog" aria-labelledby="game-title">
+  <div class="dialog-head">
+    <div><h2 id="game-title">Edge Shot</h2><p class="helper">Pull back from the disc and release. Land inside a target.</p></div>
+    <form method="dialog"><button class="icon-btn" aria-label="Close Edge Shot">✕</button></form>
+  </div>
+  <div class="dialog-body">
+    <div class="row settings"><label>Players <select id="edge-count"><option value="1">1 · Practice</option><option>2</option><option>3</option><option>4</option></select></label><span class="hint">Three shots each. Pass after your third.</span></div>
+    <div id="edge-line"></div>
+    <canvas id="board" class="game-board" width="620" height="410" aria-label="Edge Shot disc game. Use the angle, power, and fire controls below as an alternative to dragging."></canvas>
+    <div class="row spread">
+      <div class="row">
+        <label>Angle <input type="range" id="angle" min="-56" max="56" value="0" aria-label="Angle"></label>
+        <label>Power <input type="range" id="power" min="8" max="95" value="49" aria-label="Power"></label>
+        <button class="btn btn-primary" id="fire">Flick</button>
+      </div>
+      <div class="stat">Round <strong id="score">0</strong> · <strong id="shots">3</strong> shots left</div>
+    </div>
+    <p class="readout" id="game-status" role="status"></p>
+    <div class="row">
+      <button class="btn" id="place" aria-pressed="false">Move gold target</button>
+      <button class="btn" id="restart">New round</button>
+      <button class="btn" id="save-shot">Save setup</button>
+    </div>
+  </div>
+</dialog>
+<div class="toast" role="status" id="toast"></div>
+<script src="/arcade.js"></script>
+</body></html>

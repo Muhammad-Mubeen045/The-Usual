@@ -29,7 +29,7 @@ export function move(g, actor, input) {
       const target = lied ? seat : g.turn;
       const count = g.pile.length;
       g.hands[target].push(...g.pile.splice(0));
-      g.event = {kind:'call',actor,card, message:(lied?'Caught! ':'True! ')+g.names[target]+' takes '+count+'.'};
+      g.event = {kind:'call',actor,card, message:(lied?'Caught! ':'True! ')+g.names[target]+(g.names[target]==='You'?' take ':' takes ')+count+'.'};
     } else {
       g.event = {kind:'accept', actor, message:actor+' accepted.'};
     }
@@ -44,7 +44,7 @@ export function move(g, actor, input) {
     if (input.action !== 'play' || i < 0) throw Error('Choose a card in your hand.');
     const rank = g.steps % 13;
     g.pile.push(hand.splice(i,1)[0]);
-    g.event = {kind:'play', actor, message:actor+' claims '+ranks[rank]+'.'};
+    g.event = {kind:'play', actor, message:actor+(actor==='You'?' claim ':' claims ')+ranks[rank]+'.'};
     g.claim = {seat:g.turn,rank};
     g.steps++;
     g.turn = (g.turn + 1) % g.names.length;

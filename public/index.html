@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#171528"><title>The Usual · Lahore</title>
+<link rel="stylesheet" href="/ui.css"><link rel="icon" href="/icon.svg">
+</head><body>
+<canvas id="world" aria-label="Lahore rooftop. Drag the joystick to walk or tap a destination."></canvas>
+<div class="shade"></div>
+<header>
+  <button id="rooms" class="status glass"><i></i><span><b id="roofname">My rooftop</b><small id="connection">Practice · 3 here</small></span><span class="arrow">⌄</span></button>
+  <div class="row"><button id="sound" class="circle glass" aria-label="Toggle sound"></button><button id="settings" class="circle glass" aria-label="Settings"></button></div>
+</header>
+<div id="banner" role="status" hidden></div>
+<div id="stick" aria-label="Drag to walk"><div></div></div>
+<button id="wave" class="circle glass" aria-label="Wave"></button>
+<button id="play" class="gold"></button>
+<nav>
+  <button id="games">Games</button>
+  <button id="crew">Friends</button>
+  <button id="chat">Chat</button>
+  <button id="look">Style</button>
+</nav>
+<dialog id="sheet"><div class="bar"><h2></h2><button class="close circle" aria-label="Close">×</button></div><div id="panel"></div></dialog>
+<dialog id="table">
+  <div class="bar"><button id="back" class="circle" aria-label="Return to roof">‹</button><div><h2>Bluff</h2><small id="track"></small></div>
+  <div class="row"><button id="talk" class="circle" aria-label="Table chat"></button><button id="rules" class="circle">?</button></div></div>
+  <div id="opponents"></div>
+  <div id="felt">
+    <div id="line"></div><div id="pile"></div><div id="event" aria-live="polite"></div>
+    <div id="decision"></div>
+  </div>
+  <div id="turn"></div><div id="hand"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/app.js"></script>
+</body></html>
