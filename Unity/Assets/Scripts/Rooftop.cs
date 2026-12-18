@@ -11,7 +11,7 @@ namespace Usual {
         readonly int[] spots={0,2,4,1,5,3};
         readonly RoofArt.Walker[] people=new RoofArt.Walker[6];
         readonly long[] waves=new long[6];
-        readonly RoofArt art=new RoofArt();
+        RoofArt art;
         RoomClient client;
         Room room;
         TableView table;
@@ -44,7 +44,8 @@ namespace Usual {
             float[] samples=new float[3200];
             for(int i=0;i<samples.Length;i++)samples[i]=Mathf.Sin(i*.084f)*Mathf.Exp(-i*.0016f)*.18f;
             tap.SetData(samples,0);
-            art.Build(transform);MakeKite();
+            // Load shader resources on the main thread after scene deserialization.
+            art=new RoofArt();art.Build(transform);MakeKite();
             for(int i=0;i<6;i++)people[i]=art.Character(transform,i);
             Practice();
             try {client=new RoomClient(serverOrigin,Application.isEditor||Debug.isDebugBuild);}
@@ -232,7 +233,7 @@ namespace Usual {
             TickKites(player);Follow(player);
         }
         void OnDestroy(){
-            client?.Dispose();art.Dispose();
+            client?.Dispose();art?.Dispose();
             if(tap)Destroy(tap);
             if(cam)Destroy(cam.gameObject);
             if(rounded)Destroy(rounded);
