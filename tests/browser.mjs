@@ -8,7 +8,7 @@ const site='http://127.0.0.1:8878';
 const app=makeServer({origin:site});
 app.server.listen(8878,'127.0.0.1');
 await once(app.server,'listening');
-const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--disable-gpu']});
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--disable-gpu','--disable-webgl']});
 const errors=[];
 async function player(name){
   const p=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
@@ -33,6 +33,14 @@ try{
   await b.getByText('Join roof',{exact:true}).tap();
   await a.getByText('beta',{exact:true}).waitFor();
   await a.locator('.close').tap();
+  await a.locator('#games').tap();
+  await a.getByText('Kite Run · Live race',{exact:true}).tap();
+  await a.getByText('Start for everyone',{exact:true}).tap();
+  await b.locator('#compass').waitFor({state:'visible'});
+  assert.match(await b.locator('#progress').innerText(),/Kite 1/);
+  await a.locator('#play').tap();await a.getByText('End run',{exact:true}).tap();
+  await b.locator('#compass').waitFor({state:'hidden'});
+  console.log('Live Kite Run start, synchronized target and host end passed.');
   await a.locator('#play').tap();
   await b.locator('#table[open]').waitFor();
   const card=a.locator('#hand .card').first();

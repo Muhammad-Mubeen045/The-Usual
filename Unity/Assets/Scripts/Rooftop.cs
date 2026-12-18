@@ -24,11 +24,11 @@ namespace Usual {
         int localLook,seat,dragCard=-1,version;
         float pollAt,walkAt,botAt,notifyUntil,flight=-1f;
         Vector2 joystick,startPointer,cardPointer,from;
-        Vector3? destination;
+        bool pendingWalk;
         string Self=>room==null?"You":user;
         int Count=>room!=null?room.players.Length:practiceSeats;
         string Name(int index)=>room==null?bots[index]:room.players[index].name;
-        static Vector3 Position(int x,int y)=>new Vector3((x-600)/83f,0,(628-y)/63f);
+        static Vector3 Position(float x,float y)=>RoofPlan.Limit(new Vector3((x-600)/83f,0,(628-y)/63f));
         void Awake(){
             Application.targetFrameRate=60;
             sound=Pref("sound",true);motion=Pref("motion",true);eco=Pref("eco",false);haptics=Pref("haptics",false);
@@ -44,7 +44,7 @@ namespace Usual {
             float[] samples=new float[3200];
             for(int i=0;i<samples.Length;i++)samples[i]=Mathf.Sin(i*.084f)*Mathf.Exp(-i*.0016f)*.18f;
             tap.SetData(samples,0);
-            art.Build(transform);
+            art.Build(transform);MakeKite();
             for(int i=0;i<6;i++)people[i]=art.Character(transform,i);
             Practice();
             try {client=new RoomClient(serverOrigin,Application.isEditor||Debug.isDebugBuild);}
@@ -73,7 +73,7 @@ namespace Usual {
         }
         void Note(string text){note=text;notifyUntil=Time.unscaledTime+3.5f;}
         void Practice(){
-            room=null;table=null;local=null;atTable=false;seat=0;destination=null;dragCard=-1;
+            StopKites();summary="";pendingWalk=false;room=null;table=null;local=null;atTable=false;seat=0;path.Clear();dragCard=-1;
             for(int i=0;i<6;i++){
                 var p=people[i];p.root.gameObject.SetActive(i<practiceSeats);
                 float theta=(practiceSeats==2?i*3:spots[i])*Mathf.PI/3;
@@ -92,24 +92,25 @@ namespace Usual {
             if(mine<0||next.players.Length>6)return;
             bool joined=room==null;
             bool reposition=joined||next.players.Length!=room.players.Length;
-            if(joined){local=null;table=null;destination=null;atTable=false;}
+            if(joined){StopKites();local=null;table=null;path.Clear();atTable=false;}
             room=next;seat=mine;
             for(int i=0;i<6;i++){
                 var p=people[i];p.root.gameObject.SetActive(i<Count);
                 if(i>=Count)continue;
                 var other=room.players[i];
                 p.Dress(art,other.look);
-                var pos=Position(other.x,other.y);pos.y=.09f;
+                var pos=Position(other.x,other.y);
                 if(reposition)p.root.localPosition=pos;
                 if(i!=seat)p.goal=pos;
                 if(!reposition&&waves[i]!=other.wave)p.waveUntil=Time.time+1.6f;
                 waves[i]=other.wave;
             }
+            UpdateKites(next);
             if(next.game?.names!=null&&next.game.names.Length>0){
                 bool fresh=table==null||next.game.round!=table.round;
                 if(fresh||table.seq!=next.game.seq){
                     table=next.game;dragCard=-1;
-                    if(fresh){panel="";atTable=true;}
+                    if(fresh){panel="";path.Clear();atTable=true;}
                     else if(table.Choosing&&table.@event.actor!=user){
                         from=new Vector2(W/2,126);flight=Time.time;
                         people[table.claim.seat].throwUntil=Time.time+.38f;
@@ -134,7 +135,13 @@ namespace Usual {
             busy=true;version++;
             var res=await client.Send(command,data??new Request());
             if(!this)return;
-            if(!string.IsNullOrEmpty(res.error)){busy=false;Note(res.error);return;}
+            if(!string.IsNullOrEmpty(res.error)){
+                if(command=="walk"&&room!=null&&kitePosition.HasValue){
+                    var server=room.players[seat];people[seat].root.localPosition=Position(server.x,server.y);
+                    path.Clear();pendingWalk=false;
+                }
+                busy=false;Note(res.error);return;
+            }
             if(command=="logout"||command=="delete"){
                 user=pass=recovery=message=code="";panel="";Practice();busy=false;return;
             }
@@ -152,7 +159,8 @@ namespace Usual {
             Apply(updated.room);
         }
         void StartTable(){
-            joystick=Vector2.zero;destination=null;panel="";
+            if(kitePosition.HasValue){panel="Kite Run";return;}
+            joystick=Vector2.zero;path.Clear();panel="";
             if(table!=null&&!table.Done){atTable=true;return;}
             if(room!=null){
                 if(!room.host){Note("Only the host can deal.");return;}
@@ -193,38 +201,35 @@ namespace Usual {
                 if(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow))axis.z--;
                 if(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow))axis.x--;
                 if(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow))axis.x++;
-                if(axis.magnitude>.06f)destination=null;
-                else if(destination.HasValue){
-                    var delta=destination.Value-player.localPosition;delta.y=0;
-                    if(delta.magnitude<.07f)destination=null;else axis=delta.normalized;
+                if(axis.magnitude>.06f){
+                    path.Clear();axis=Quaternion.Euler(0,heading,0)*axis;
+                }else if(path.Count>0){
+                    var delta=path.Peek()-player.localPosition;delta.y=0;
+                    if(delta.magnitude<.015f)path.Pop();
+                    axis=Vector3.ClampMagnitude(delta/Mathf.Max(.001f,Time.deltaTime*3.9f),1);
                 }
             }else joystick=Vector2.zero;
             for(int i=0;i<Count;i++){
                 var p=people[i];var pos=p.root.localPosition;
                 var next=pos;
                 if(i==seat){
-                    next+=Vector3.ClampMagnitude(axis,1)*Time.deltaTime*3.25f;
-                    next.x=Mathf.Clamp(next.x,-4.25f,4.25f);next.z=Mathf.Clamp(next.z,-3.5f,2.74f);next.y=.09f;
-                    var horizontal=new Vector3(next.x,0,next.z);
-                    if(horizontal.magnitude<1.77f){
-                        next=horizontal.normalized*1.77f+Vector3.up*.09f;
-                        if((next-pos).sqrMagnitude<.00001f)destination=null;
-                    }
-                }else if(room!=null)next=Vector3.MoveTowards(pos,p.goal,Time.deltaTime*4.5f);
-                bool moving=(next-pos).sqrMagnitude>.000001f;
-                if(moving)p.root.forward=(next-pos).normalized;
+                    next=RoofPlan.Limit(pos+Vector3.ClampMagnitude(axis,1)*Mathf.Min(Time.deltaTime,.12f)*3.9f);
+                }else if(room!=null){
+                    next=Vector3.MoveTowards(pos,p.goal,Time.deltaTime*5.1f);
+                    next.y=RoofPlan.Limit(next).y;
+                }
+                var flat=next-pos;flat.y=0;
+                bool moving=flat.sqrMagnitude>.000001f;
+                if(moving)p.root.forward=flat.normalized;
                 p.root.localPosition=next;p.Animate(moving,Time.time);
-                if(i==seat&&room!=null&&moving&&Time.time>walkAt&&!busy){
+                if(i==seat&&room!=null&&moving)pendingWalk=true;
+                if(i==seat&&room!=null&&pendingWalk&&Time.time>walkAt&&!busy){
+                    pendingWalk=false;
                     walkAt=Time.time+.28f;
                     Post("walk",new Request{x=Mathf.RoundToInt(600+83*next.x),y=Mathf.RoundToInt(628-63*next.z)});
                 }
             }
-            float aspect=Mathf.Min(cam.aspect,1);
-            var target=atTable?new Vector3(0,5.4f,-4.1f):
-                new Vector3(player.position.x*.74f,5.2f,-9.2f-Mathf.Max(0,.53f-aspect)*8);
-            float f=motion?1-Mathf.Exp(-Time.deltaTime*7):1;
-            cam.transform.position=Vector3.Lerp(cam.transform.position,target,f);
-            cam.transform.rotation=Quaternion.Lerp(cam.transform.rotation,Quaternion.Euler(atTable?48:21,0,0),f);
+            TickKites(player);Follow(player);
         }
         void OnDestroy(){
             client?.Dispose();art.Dispose();

@@ -13,7 +13,7 @@ namespace Usual {
     }
     [Serializable] public class Player {
         public string name;
-        public int x,y,seat,look;
+        public float x,y; public int seat,look;
         public long wave;
     }
     [Serializable] public class Message {public string id,name,text;}
@@ -23,6 +23,7 @@ namespace Usual {
         public string code,notice;
         public Message[] chat;
         public TableView game;
+        public Race race;
     }
     [Serializable] public class Response {
         public string name,recovery,error;

@@ -71,8 +71,12 @@ namespace Usual {
             }
             if(Button(new Rect(10,14,169,47),room==null?"My roof  /  "+Count:"Private roof  /  "+Count))panel="Friends";
             if(Button(new Rect(302,14,100,47),"Settings"))panel="Settings";
+            if(Button(new Rect(193,14,95,47),kitePosition.HasValue?"Run":"Map"))panel=kitePosition.HasValue?"Kite Run":"Explore";
+            if(Button(new Rect(302,73,100,40),"Recenter"))ResetCamera();
+            if(kitePosition.HasValue)KiteHud();else{
             Label(new Rect(50,73,312,24),"L A H O R E    /    D U S K",11,Gold,true);
             Label(new Rect(40,94,332,48),"The Usual",31,Paper,true);
+            }
             var center=new Vector2(76,H-159);
             Box(new Rect(18,H-217,116,116),Ink,.61f);
             Box(new Rect(center.x-22+joystick.x*32,center.y-22+joystick.y*32,44,44),Paper,.84f);
@@ -80,7 +84,7 @@ namespace Usual {
                 people[seat].waveUntil=Time.time+1.7f;
                 if(room!=null)Post("wave");else people[1].waveUntil=Time.time+2.25f;
             }
-            if(Button(new Rect(241,H-159,153,55),table!=null&&!table.Done?"Back to Bluff":"Play Bluff",true))StartTable();
+            if(Button(new Rect(241,H-159,153,55),kitePosition.HasValue?"Kite Run":table!=null&&!table.Done?"Back to Bluff":"Play Bluff",true))StartTable();
             if(Button(new Rect(13,H-73,122,53),"Friends"))panel="Friends";
             if(Button(new Rect(145,H-73,122,53),"Chat"))panel="Chat";
             if(Button(new Rect(277,H-73,122,53),"Outfit"))panel="Outfit";
@@ -90,22 +94,13 @@ namespace Usual {
             }
             Vector2 pointer=e.mousePosition;
             if(e.type==EventType.MouseDown&&Vector2.Distance(pointer,center)<78){
-                driving=true;destination=null;e.Use();
+                driving=true;path.Clear();e.Use();
             }
             if(driving&&(e.type==EventType.MouseDrag||e.type==EventType.MouseDown)){
                 joystick=Vector2.ClampMagnitude((pointer-center)/35,1);e.Use();
             }
             if(e.rawType==EventType.MouseUp){driving=false;joystick=Vector2.zero;}
-            if(e.type==EventType.MouseDown&&pointer.y>142&&pointer.y<H-230){
-                var ray=cam.ScreenPointToRay(new Vector3(offsetX+pointer.x*scale,Screen.height-offsetY-pointer.y*scale));
-                var tabletop=new Plane(Vector3.up,Vector3.up*.95f);
-                if(tabletop.Raycast(ray,out float hit)&&Vector3.Distance(ray.GetPoint(hit),Vector3.up*.95f)<1.51f)StartTable();
-                else if(new Plane(Vector3.up,Vector3.zero).Raycast(ray,out float d)){
-                    var v=ray.GetPoint(d);
-                    destination=new Vector3(Mathf.Clamp(v.x,-4.2f,4.2f),.09f,Mathf.Clamp(v.z,-3.45f,2.7f));
-                }
-                e.Use();
-            }
+            Orbit(e,pointer);
         }
         void Face(Rect r,int card){
             Box(r,Paper);
@@ -202,6 +197,29 @@ namespace Usual {
                 return secret?GUI.PasswordField(rect,value,'*',length,entry):GUI.TextField(rect,value,length,entry);
             }
             switch(panel){
+                case "Kite Run":
+                    if(summary!="")Text(summary,90);
+                    Text(room==null?"Chase five gold kites. Follow the directions and move within 1.25 metres of each kite. The clock continues in menus.":"Race to each gold kite. The first person to reach it scores. Most points after five catches wins.",114);
+                    if(kitePosition.HasValue){
+                        if(Action("Resume",true))panel="";
+                        if((room==null||room.host)&&Action("End run")){
+                            if(room==null)StopKites();else Post("end");panel="";
+                        }
+                    }else if(room==null||room.host){
+                        if(Action(room==null?"Solo time trial":"Start for everyone",true))Launch();
+                    }else Text("The host starts the race.");
+                    break;
+                case "Explore":
+                    if((table==null||room==null)&&Action("Kite Run",true))panel="Kite Run";
+                    Text("Drag to rotate. Pinch or scroll to zoom. Choose a place to walk there.",70);
+                    for(int i=0;i<RoofPlan.Stops.Length;i++){
+                        var delta=RoofPlan.Stops[i]-people[seat].root.localPosition;
+                        if(Action(RoofPlan.Places[i]+"    /    "+Mathf.RoundToInt(delta.magnitude)+" m")){
+                            panel="";ResetCamera();Go(RoofPlan.Stops[i]);
+                        }
+                    }
+                    Text("Bluff is playable in Unity. The other tables are landmarks in this build.",90);
+                    break;
                 case "Friends":
                     if(user==""){
                         Text("Play on a private roof with up to five friends. Use a nickname and a unique test passphrase.",74);

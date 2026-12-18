@@ -58,25 +58,28 @@ namespace Usual {
             foreach(var m in materials.Values)Object.Destroy(m);
             foreach(var m in baked)Object.Destroy(m);
         }
+        public Transform wall;
         public void Build(Transform root) {
             var city=Group("Lahore at dusk",root,Vector3.zero);
-            Part(city,Cube,0,5,46,150,54,.2f,"ffffff",2);
-            Part(city,Sphere,4.4f,8.15f,22,2.2f,2.2f,.55f,"fff4c4",1);
             var random=new System.Random(115);
-            for(int i=0;i<130;i++){
-                float x=(float)random.NextDouble()*42-21,y=(float)random.NextDouble()*11+6;
-                Part(city,Cube,x,y,21,.038f,.04f,.04f,"ffdfa1",1);
-            }
-            for(int row=0;row<3;row++)for(int i=-10;i<=10;i++){
-                float z=11+row*7,x=i*2.55f+row%2*1.07f;
-                float h=random.Next(16,55)/10f+row*.6f;
-                Part(city,Cube,x,h*.5f-1,z,2.46f,h+2,3,row==0?"28263f":"493859");
-                if(i%3==0)Part(city,Cube,x,h+.25f,z,.7f,.5f,.96f,"352943");
-                for(int r=0;r<h-1;r++)for(int k=0;k<4;k++){
-                    if(random.Next(3)==0)continue;
-                    Part(city,Cube,x-.91f+k*.6f,h-r-.53f,z-1.51f,.23f,.26f,.04f,random.Next(2)==0?"ffc87d":"d98065",1);
+            for(int side=0;side<4;side++){
+                var block=Group("Neighbourhood",city,Vector3.zero);
+                block.localRotation=Quaternion.Euler(0,side*90,0);
+                Part(block,Cube,0,5,54,109,58,.2f,"ffffff",2);
+                for(int n=0;n<45;n++)
+                    Part(block,Cube,random.Next(-36,36),random.Next(11,25),40,.055f,.05f,.04f,"ffdfa1",1);
+                for(int row=0;row<2;row++)for(int i=-9;i<=9;i++){
+                    float z=23+row*9,x=i*3.45f+row%2*1.07f;
+                    float h=random.Next(8,46)/10f+row*1.63f;
+                    Part(block,Cube,x,h*.5f-5,z,3.37f,h+10,3,row==0?"38263f":"493859");
+                    if(i%3==0)Part(block,Cube,x,h+.25f,z,.7f,.5f,.96f,"352943");
+                    for(int r=0;r<4;r++)for(int k=0;k<4;k++){
+                        if(random.Next(3)==0)continue;
+                        Part(block,Cube,x-1.08f+k*.72f,h-r-.53f,z-1.51f,.26f,.38f,.04f,random.Next(2)==0?"ffc87d":"d98065",1);
+                    }
                 }
             }
+            Part(city,Sphere,5,7,32,2.2f,2.2f,.55f,"fff4c4",1);
             for(int i=-1;i<=1;i++){
                 float x=-3+i*1.55f;
                 Part(city,Cylinder,x,4.3f,16,1.55f,1.45f,1.55f,"503855");
@@ -90,25 +93,30 @@ namespace Usual {
             }
             Bake(city);
             var a=Group("Deck, lounge and string lights",root,Vector3.zero);
-            Part(a,Cube,0,-.24f,0,13,.39f,12,"231c31");
-            for(int i=-12;i<=12;i++)
-                Part(a,Cube,0,-.06f,i*.47f,12.9f,.12f,.455f,i%2==0?"72505a":"674756");
-            for(int i=-6;i<=6;i++){
-                Part(a,Cube,i,.35f,5.3f,.085f,1,.085f,"251e36");
-                if(i%2==0)Part(a,Cube,i,.93f,5.3f,.16f,.14f,.16f,"ffd48b",1);
-            }
-            Part(a,Cube,0,.8f,5.3f,13,.08f,.11f,"462843");
-            Part(a,Cube,0,.25f,5.3f,13,.5f,.27f,"4d3445");
+            Part(a,Cube,0,-.32f,0,30,.55f,24,"231c31");
+            for(int i=0;i<34;i++)
+                Part(a,Cube,0,-.06f,-11.75f+i*.5f,30,.12f,.489f,i%2==0?"795055":"725051");
+            Part(a,Cube,0,.5f,9.5f,30,1.1f,5,"553945");
+            for(int i=0;i<10;i++)Part(a,Cube,0,1.06f,7.25f+i*.5f,30,.08f,.491f,"905854");
+            float slope=-Mathf.Atan(.55f)*Mathf.Rad2Deg;
+            Part(a,Cube,0,.505f,6,30,.09f,2.28f,"805054").Rotate(slope,0,0);
+            for(int i=0;i<=8;i++)
+                Part(a,Cube,0,.006f+i*.1375f,5+i*.25f,30,.013f,.035f,i%4==0?"eaa36c":"4c3043").Rotate(slope,0,0);
             for(int side=-1;side<=1;side+=2){
-                float x=side*5.4f;
-                Part(a,Cube,x,.33f,1,1.22f,.6f,4,"985045");
-                Part(a,Cube,x+side*.56f,.72f,1,.25f,1.21f,4,"ad674d");
-                for(int j=0;j<3;j++){
-                    Part(a,Cube,x,.69f,j*1.3f-.3f,1.06f,.14f,1.25f,"db955f");
-                    Part(a,Cube,x+side*.24f,1.06f,j*1.3f-.3f,.25f,.66f,.74f,j==1?"edb666":"2d887b").Rotate(0,0,-20*side);
+                float z=side*11.96f,h=RoofPlan.Floor(z);
+                for(int i=-14;i<=14;i+=2){
+                    Part(a,Cube,i,h+.54f,z,.11f,1.08f,.11f,"2d2234");
+                    if(i%4==0)Part(a,Cube,i,h+1,z,.22f,.28f,.22f,"ffd48b",1);
                 }
+                foreach(float y in new[]{.27f,.65f,1.05f}){
+                    Part(a,Cube,0,y+h,z,30,.066f,.075f,"35273b");
+                    Part(a,Cube,14.95f*side,y,-3.5f,.075f,.066f,17,"35273b");
+                    Part(a,Cube,14.95f*side,y+.55f,6,.075f,.066f,2.29f,"35273b").Rotate(slope,0,0);
+                    Part(a,Cube,14.95f*side,y+1.1f,9.5f,.075f,.066f,5,"35273b");
+                }
+                for(int i=-11;i<=11;i+=2)Part(a,Cube,side*14.95f,RoofPlan.Floor(i)+.54f,i,.11f,1.08f,.11f,"2d2234");
                 for(int j=0;j<2;j++){
-                    float xx=side*(j==0?3.85f:4.45f),zz=j==0?4:-2;
+                    float xx=side*(j==0?12.3f:5.65f),zz=j==0?3.3f:-8.8f;
                     Part(a,Cylinder,xx,.37f,zz,.75f,.74f,.75f,"b45c47");
                     Part(a,Cylinder,xx,.72f,zz,.82f,.13f,.82f,"e1815a");
                     for(int k=0;k<10;k++){
@@ -118,11 +126,50 @@ namespace Usual {
                     }
                 }
             }
-            for(int i=-10;i<=10;i++){
-                float y=4.75f+.015f*i*i;
-                Part(a,Cube,i*.64f,y,4,.66f,.024f,.025f,"241e34").Rotate(0,0,2.7f*i);
-                Part(a,Cube,i*.64f,y-.11f,4,.042f,.21f,.042f,"32243a");
-                Part(a,Sphere,i*.64f,y-.28f,4,.16f,.22f,.16f,"ffda8b",1);
+            void Couch(float x,float z,float yaw){
+                var seat=Group("Chai bench",a,new Vector3(x,RoofPlan.Floor(z),z));
+                seat.localRotation=Quaternion.Euler(0,yaw,0);
+                Part(seat,Cube,0,.34f,0,4,.61f,1.1f,"985045");
+                Part(seat,Cube,0,.82f,.49f,4,1.13f,.22f,"ad674d");
+                for(int i=-1;i<=1;i++){
+                    Part(seat,Cube,i*1.32f,.69f,0,1.28f,.18f,1,"db955f");
+                    Part(seat,Cube,i*1.32f,1.05f,.21f,.84f,.62f,.26f,i==0?"2d887b":"d98152").Rotate(-16,0,0);
+                }
+            }
+            Couch(-8.9f,9,0);Couch(8.9f,9,0);Couch(-11.1f,-6.4f,-90);Couch(-9,-8.64f,180);
+            void Stand(float x,float z,float w,float d,float h,string color){
+                Part(a,Cube,x,h,z,w,.16f,d,color);
+                for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
+                    Part(a,Cube,x+i*w*.4f,h*.5f,z+j*d*.4f,.12f,h,.12f,"452634");
+            }
+            Stand(-9,-6.4f,2,1,.52f,"cc8547");
+            for(int i=0;i<4;i++)Part(a,Cylinder,-9.6f+.4f*i,.72f,-6.4f,.17f,.21f,.17f,"ffeccc");
+            Stand(-8,2,2.14f,2.14f,.91f,"834b39");
+            Part(a,Cube,-8,1,2,1.91f,.032f,1.91f,"e3ad63");
+            for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
+                Part(a,Cylinder,-8+i*.86f,1.02f,2+j*.86f,.16f,.015f,.16f,"322338");
+            Stand(8,2,1.74f,2.94f,.84f,"205576");
+            Part(a,Cube,8,1.03f,2,1.86f,.25f,.034f,"252335");
+            Part(a,Cube,8,1.16f,2,1.86f,.025f,.04f,"fff4d8");
+            Part(a,Sphere,8.44f,.995f,1.48f,.15f,.15f,.15f,"fff4d8");
+            wall=Group("Gallery",root,Vector3.zero);
+            foreach(float x in new[]{7,11})Part(wall,Cube,x,1.54f,-5,.17f,3.1f,.17f,"452634");
+            Part(wall,Cube,9,2.04f,-5,4.82f,2.95f,.25f,"b06a41");
+            Part(wall,Cube,9,2.04f,-5.14f,4.53f,2.68f,.05f,"403458");
+            Part(wall,Sphere,9.8f,2.57f,-5.22f,.84f,.84f,.08f,"ffcf7a",1);
+            for(int i=-5;i<=5;i++){
+                float h=random.Next(5,16)/10f;
+                Part(wall,Cube,9+i*.4f,.72f+h/2,-5.23f,.37f,h,.04f,"242339");
+            }
+            Bake(wall);
+            foreach(float z in new[]{10,3.4f,-10.8f}){
+                for(int i=-18;i<=18;i++){
+                    float y=4.17f+.0065f*i*i;
+                    Part(a,Cube,i*.82f,y,z,.86f,.024f,.025f,"241e34").Rotate(0,0,.9f*i);
+                    Part(a,Cube,i*.82f,y-.11f,z,.043f,.21f,.042f,"32243a");
+                    Part(a,Sphere,i*.82f,y-.28f,z,.16f,.22f,.16f,"ffda8b",1);
+                }
+                foreach(float x in new[]{-14.9f,14.9f})Part(a,Cylinder,x,3.13f,z,.09f,6.26f,.09f,"241e34");
             }
             Part(a,Cylinder,0,.035f,0,5.85f,.04f,5.85f,"b8724c");
             Part(a,Cylinder,0,.062f,0,5.68f,.02f,5.68f,"743348");

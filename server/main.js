@@ -1,3 +1,4 @@
+import '../tools/vendor.mjs';
 import {createServer} from 'node:http';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -6,7 +7,7 @@ import {accounts,fail} from './accounts.js';
 import {rooms} from './rooms.js';
 
 const dir=fileURLToPath(new URL('../public/',import.meta.url));
-const assets=['index.html','ui.css','art.js','app.js','bluff.js','space.js','arcade.html','arcade.js','arcade.css','roof.webp','privacy.html','icon.svg'];
+const assets=['three.js','threeCore.js','roof3d.js','index.html','ui.css','art.js','app.js','bluff.js','space.js','arcade.html','arcade.js','arcade.css','roof.webp','privacy.html','icon.svg'];
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.webp':'image/webp','.svg':'image/svg+xml'};
 const originPattern=/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 export function makeServer({file=':memory:',origin,proxy=false}) {

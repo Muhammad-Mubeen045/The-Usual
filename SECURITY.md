@@ -25,3 +25,9 @@ The browser collection processes photos locally. The wall, saved challenges and 
 Require a trusted TLS endpoint. Set NODE_ENV=production and PUBLIC_ORIGIN to the exact HTTPS origin with no trailing slash. Keep port 8787 on loopback. Only enable TRUST_LOCAL_PROXY=1 when your single local reverse proxy overwrites X-Real-IP. Disable response buffering for /api/events. Deny arbitrary upstream access. Keep the database on persistent private storage. Test restore, password recovery, report handling, moderation, account deletion, network changes and bandwidth under load before onboarding the public.
 
 This is a limited test. A dedicated security review, production secrets management, abuse response process and published privacy and account deletion pages are outstanding.
+
+## Rooftop movement and Kite Run
+
+The server checks finite coordinates, bounds positions and separates characters from furniture. Free exploration is social movement without competitive rewards. During a race the server limits distance along a navigable path using elapsed server time, caps accumulated movement credit at six metres and sets every target. Only the first accepted position within 1.25 m scores. User-supplied scores are ignored. This limits teleporting but cannot prevent automated inputs or compensate for all network latency. Keep this mode unranked. Scores are transient and the solo best stays on device.
+
+The bundled renderer is installed from the lockfile and carries its license in the generated scripts. It uses no third-party asset host. Gallery edits and stored portraits stay in the local origin. A practice profile and a laptop-connected profile use separate origins.

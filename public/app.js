@@ -1,6 +1,7 @@
-import {createScene,paintFace} from './art.js';
+import {makeWorld,mapView} from './roof3d.js';
+import {paintFace} from './art.js';
 import {deal,view,move,computer,ranks,suits,rankOf} from './bluff.js';
-import {seats,bound,clamp,palettes} from './space.js';
+import {seats,clamp,palettes,pack,unpack,sites,route,constrain,nextDrop,rects} from './space.js';
 
 const $=id=>document.getElementById(id);
 const sheet=$('sheet'), panel=$('panel'), board=$('table');
@@ -61,7 +62,17 @@ window.addEventListener('pointerdown',()=>{
 },{passive:true});
 $('sound').onclick=()=>{prefs.sound=!prefs.sound;save();tone();tell(prefs.sound?'Sound on':'Sound off');};
 
-const canvas=$('world'),scene=createScene(canvas);
+let solo=null;
+let canvas=$('world'),scene,near,inSky;
+try{
+  const context=canvas.getContext('webgl2',{alpha:false,antialias:true});
+  if(context)scene=makeWorld(canvas,context);
+}catch{
+  const replacement=canvas.cloneNode();canvas.replaceWith(replacement);canvas=replacement;
+}
+if(!scene)scene=mapView(canvas);
+else document.body.classList.add('is3d');
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();tell('Graphics interrupted. Restoring the roof…');});
 const resize=()=>scene.resize(prefs.quality);
 window.addEventListener('resize',resize);resize();
 let user='',room=null,channel,connection=false,syncing=false;
@@ -73,19 +84,29 @@ function spawn(p){
   return {x,y,tx:x,ty:y,waving:0,facing:x>660?-1:1,look:p.seat,...p};
 }
 function practice(){
-  room=null;localGame=null;game=null;goal=null;lastMessage='';
+  solo=null;room=null;localGame=null;game=null;goal=null;lastMessage='';
   clearTimeout(botTimer);if(board.open)board.close();
   const order=[[],[],[0,3],[0,2,4],[0,2,3,4],[0,1,2,4,5],[0,1,2,3,4,5]][practiceSize];
   people=aliases.slice(0,practiceSize).map((name,i)=>spawn({name,seat:order[i],look:i}));
-  me=people[0];me.look=prefs.look;updateHud();
+  me=people[0];me.look=prefs.look;scene.reset();updateHud();
 }
 function updateHud(){
   $('roofname').textContent=room?'Friends’ roof':'My rooftop';
   $('connection').textContent=(room?(connection?'Live':'Reconnecting'):'Practice')+' · '+people.length+' here';
   $('rooms').classList.toggle('live',!!room&&connection);
-  $('play').replaceChildren(icon('play'),game?'Back to table':room&&!room.host?'View table':'Play Bluff');
+  near=closest();inSky=scene.sky;
+  const action=(solo||room?.race?.target)?'Kite Run':inSky?'Back to roof':!near?'Explore':near.id!=='bluff'?near.action:game?'Back to table':room&&!room.host?'View table':'Play Bluff';
+  $('play').replaceChildren(icon('play'),action);
 }
 practice();
+try{
+  const saved=sessionStorage.getItem('roof-return');
+  sessionStorage.removeItem('roof-return');
+  if(saved){
+    const site=sites.find(s=>s.id===saved);
+    if(site){Object.assign(me,pack(site.dx,site.dz),{angle:Math.PI});updateHud();}
+  }
+}catch{}
 function wave(p){p.waving=performance.now()+1700;}
 function speak(p,text){
   if(!p)return;
@@ -97,37 +118,146 @@ $('wave').onclick=()=>{
   else setTimeout(()=>{if(!room&&people[1])wave(people[1]);},550);
 };
 let prev=0,stickId;
+function launchKites(){
+  if(room){if(room.host)send('race');else tell('The host starts Kite Run.');return;}
+  const start=position(me);
+  solo={target:nextDrop(start,n=>Math.floor(Math.random()*n)),caught:0,started:performance.now()};
+  beginRun();
+}
+function beginRun(){
+  goal=null;stop();scene.reset();scene.rotate(0,71);scene.zoom(1.29);
+  if(sheet.open&&!['recovery','login','signup'].includes(mode))sheet.close();
+  updateHud();
+}
+function endRun(){
+  if(room){
+    if(room.host)send('end');else tell('Catch the gold kite. The host can end the run.');
+  }else{solo=null;goal=null;scene.reset();updateHud();}
+}
+function raceMenu(){
+  const current=room?.race||solo;
+  if(current?.target){
+    const scores=current.scores?.map(a=>a.name+' · '+a.points).join('     ')||'Solo time trial';
+    const items=[p(scores),p('Move within 1.25 m of the kite. Follow the compass or tap the ground to run.'),
+      button('Resume',()=>sheet.close(),'gold')];
+    if(!room||room.host)items.push(button('End run',()=>{sheet.close();endRun();}));
+    return show('Kite Run','kites',...items);
+  }
+  const items=[p(room?'Race to each gold kite. The first person there gets a point. Most points after five catches wins.':'Chase five gold kites across the deck. Follow the arrow, walk with the joystick or tap the floor. Beat your best time.')];
+  if(!room||room.host)items.push(button(room?'Start for everyone':'Start solo run',launchKites,'gold'));
+  else items.push(p('The host can start the race.'));
+  if(!room&&prefs.best)items.push(p('Best on this device · '+prefs.best+' s'));
+  show('Kite Run','kites',...items);
+}
+function chase(now){
+  const a=position(me);
+  if(solo&&Math.hypot(a.x-solo.target.x,a.z-solo.target.z)<=1.25){
+    tone(840+solo.caught*80,135,true);wave(me);
+    if(++solo.caught===5){
+      const time=Number(((now-solo.started)/1000).toFixed(1));
+      if(!prefs.best||time<prefs.best){prefs.best=time;save();}
+      endRun();$('compass').hidden=true;
+      show('Five caught!','result',p(time+' seconds   ·   Personal best '+prefs.best+' s'),
+        button('Run again',launchKites,'gold'),button('Back to the roof',()=>sheet.close()));return;
+    }
+    solo.target=nextDrop(solo.target,n=>Math.floor(Math.random()*n));
+  }
+  const run=room?.race||solo,compass=$('compass');
+  if(compass.hidden!==!run?.target)compass.hidden=!run?.target;
+  if(!run?.target)return;
+  const dx=run.target.x-a.x,dz=run.target.z-a.z;
+  const dir=Math.atan2(dx,-dz)+scene.yaw;
+  $('needle').style.transform='rotate('+dir+'rad)';
+  $('progress').textContent='Kite '+(run.caught+1)+'/5 · '+Math.ceil(Math.hypot(dx,dz))+' m';
+  $('score').textContent=room?'You · '+run.scores.find(s=>s.name===me.name).points:((now-run.started)/1000).toFixed(1)+' s';
+}
+function position(a){return unpack(a.x,a.y);}
+function go(s){
+  if(solo||room?.race?.target)return;
+  scene.reset();
+  goal=route(position(me),{x:s.dx,z:s.dz});
+  if(!goal.length){goal=null;tell('Try another spot.');return;}
+  $('banner').hidden=false;$('banner').textContent='Walking to '+s.title;
+}
+function use(s){
+  if(solo||room?.race?.target)return raceMenu();
+  if(!s)return map();
+  if(s.id==='sky'&&!document.body.classList.contains('is3d'))return tell('Sky view needs WebGL 2.');
+  if(s.id==='bluff')openTable();
+  else if(s.id==='sky'){scene.skyline();updateHud();}
+  else arcade(s.id);
+}
+function map(){
+  if(solo||room?.race?.target)return raceMenu();
+  const a=position(me);
+  const choices=sites.map(s=>{
+    const d=Math.hypot(s.x-a.x,s.z-a.z);
+    const b=button(s.title,()=>{sheet.close();go(s);},'destination');
+    b.append(el('small',Math.round(d)+' m   ›'));return b;
+  });
+  const plan=el('div','','plan');
+  for(const [x,z,w,h] of rects){
+    const furniture=el('i');
+    Object.assign(furniture.style,{left:((x-w+15)/30*100)+'%',top:((z-h+12)/24*100)+'%',width:w/15*100+'%',height:h/12*100+'%'});
+    plan.append(furniture);
+  }
+  sites.forEach((s,i)=>{
+    const dot=button(s.title,choices[i].onclick);
+    dot.style.left=(s.x+15)/30*100+'%';dot.style.top=clamp((s.z+12)/24*100,11,89)+'%';
+    plan.append(dot);
+  });
+  for(const person of people){
+    const pos=position(person),pin=el('span');
+    pin.style.left=(pos.x+15)/30*100+'%';pin.style.top=(pos.z+12)/24*100+'%';
+    pin.style.background=person===me?'#ffe189':palettes[person.look];pin.title=person.name;plan.append(pin);
+  }
+  show('Explore the roof','map',plan,p('You are the gold dot. Tap a place to walk there. Drag the view to look around and pinch to zoom.'),...choices);
+}
+canvas.addEventListener('visit',e=>{const s=sites.find(v=>v.id===e.detail);if(s)go(s);});
+$('explore').onclick=map;
+$('reset').onclick=()=>{scene.reset();updateHud();};
+function closest(){
+  const a=position(me);
+  return sites.find(s=>Math.hypot(s.x-a.x,s.z-a.z)<=s.r);
+}
 function frame(now){
   requestAnimationFrame(frame);
-  if(board.open || (sheet.open&&prev) || now-prev< (prefs.quality==='eco'?31:14))return;
-  const dt=Math.min(.05,(now-prev)/1000);prev=now;
+  if((sheet.open&&prev)||document.hidden||now-prev<(prefs.quality==='eco'?32:14))return;
+  const dt=Math.min(.12,(now-prev)/1000);prev=now;
   for(const a of people){
-    let dx=0,dy=0;
-    if(a===me){
-      dx=dir.x;dy=dir.y;
-      if(goal){
-        dx=goal.x-a.x;dy=goal.y-a.y;
-        if(Math.hypot(dx,dy)<7){goal=null;dx=dy=0;}
-        else if(!goal.via&&Math.abs(dx)>180&&Math.abs(a.y-628)<118&&Math.abs(goal.y-628)<120){
-          goal={x:600,y:a.y>628?767:490,via:goal};
-        }
-      }
-    }else if(room){dx=a.tx-a.x;dy=a.ty-a.y;}
-    const mag=Math.hypot(dx,dy),limit=a===me?dt*230:Math.min(mag,dt*315);
-    a.walking=mag>(a===me ? .1 : 2);
+    const at=position(a);
+    let dx=0,dz=0;
+    if(a===me&&!board.open){
+      const c=Math.cos(scene.yaw),s=Math.sin(scene.yaw);
+      dx=dir.x*c+dir.y*s;dz=dir.y*c-dir.x*s;
+      if(goal?.length){dx=goal[0].x-at.x;dz=goal[0].z-at.z;}
+    }else if(a!==me&&room){
+      const b=unpack(a.tx,a.ty);dx=b.x-at.x;dz=b.z-at.z;
+    }
+    const mag=Math.hypot(dx,dz),direct=a===me&&!goal;
+    const step=direct?dt*3.9*Math.min(mag,1):Math.min(mag,dt*(a===me?4.4:6));
+    a.walking=mag>(direct?.084:.001);
     if(a.walking){
-      if(Math.abs(dx)>.2)a.facing=dx>0?1:-1;
-      const px=a.x,py=a.y;
-      Object.assign(a,bound(a.x+limit*dx/mag,a.y+limit*dy/mag));
-      if(a===me&&goal&&Math.hypot(a.x-goal.x,a.y-goal.y)<9)goal=goal.via||null;
-      if(a===me&&goal&&a.x===px&&a.y===py)goal=null;
+      if(a===me&&scene.sky)scene.reset();
+      a.angle=Math.atan2(dx,dz);a.facing=dx>0?1:-1;
+      const next=constrain(at.x+dx*step/mag,at.z+dz*step/mag);
+      Object.assign(a,pack(next.x,next.z));
+      if(!direct&&a!==me&&Math.hypot(next.x-at.x,next.z-at.z)<.001)Object.assign(a,{x:a.tx,y:a.ty});
+    }
+    if(a===me&&goal&&(mag<=step+.005||!a.walking)){
+      goal.shift();if(!goal.length)goal=null;
     }
   }
+  if(!goal&&!$('banner').hidden)$('banner').hidden=true;
+  if(near!==closest()||scene.sky!==inSky)updateHud();
   if(room&&connection&&!syncing&&((me.walking&&now-lastWalk>130)||(!me.walking&&walkingSent))){
     lastWalk=now;walkingSent=me.walking;syncing=true;
-    api('walk',{x:me.x,y:me.y}).catch(()=>{}).finally(()=>syncing=false);
+    api('walk',{x:me.x,y:me.y}).catch(()=>{
+      if(room?.race?.target&&Number.isFinite(me.tx)){Object.assign(me,{x:me.tx,y:me.ty});goal=null;}
+    }).finally(()=>syncing=false);
   }
-  scene.render([...people].sort((a,b)=>a.y-b.y),me,now,prefs.motion);
+  chase(now);
+  scene.render(people,me,now,prefs.motion,board.open,room?.race?.target||solo?.target);
 }
 requestAnimationFrame(frame);
 const stick=$('stick');
@@ -146,16 +276,36 @@ stick.onpointerdown=e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);til
 stick.onpointermove=tilt;
 stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=stop;
 window.addEventListener('blur',stop);
+const touches=new Map();
+let dragged=false;
+function pinch(){
+  const [a,b]=touches.values();return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+}
 canvas.onpointerdown=e=>{
-  const dest=scene.point(e.clientX,e.clientY);
-  if(Math.hypot((dest.x-600)/170,(dest.y-605)/87)<1){openTable();return;}
-  if(dest.y<410)return;
-  goal=bound(dest.x,dest.y);
-  if((goal.x-600)*(me.x-600)<0&&Math.abs(me.y-628)<116&&Math.abs(goal.y-628)<115){
-    goal={x:600,y:me.y<628?483:768,via:goal};
-  }
+  canvas.setPointerCapture(e.pointerId);
+  dragged=touches.size>0;
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
 };
-const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+canvas.onpointermove=e=>{
+  const pt=touches.get(e.pointerId);if(!pt)return;
+  const dx=e.clientX-pt.x,dy=e.clientY-pt.y;
+  if(!dragged&&Math.hypot(dx,dy)<5)return;
+  dragged=true;
+  const multi=touches.size>1,dist=multi?pinch():0;
+  pt.x=e.clientX;pt.y=e.clientY;
+  if(multi)scene.zoom(dist/pinch());else scene.rotate(dx,dy);
+};
+canvas.onpointercancel=canvas.onlostpointercapture=e=>touches.delete(e.pointerId);
+canvas.onpointerup=e=>{
+  if(!touches.delete(e.pointerId)||dragged)return;
+  const dest=scene.point(e.clientX,e.clientY);
+  if(dest?.site&&(solo||room?.race?.target))return;
+  if(dest?.site){if(near===dest.site)use(near);else go(dest.site);return;}
+  if(dest){goal=route(position(me),dest);if(!goal.length)goal=null;}
+};
+canvas.onwheel=e=>{e.preventDefault();scene.zoom(Math.exp(clamp(e.deltaY,-150,150)*.0016));};
+window.addEventListener('blur',()=>{touches.clear();goal=null;});
+const arrows={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
 window.addEventListener('keydown',e=>{
   if(sheet.open||board.open||!arrows[e.key])return;
   const [x,y]=arrows[e.key];goal=null;dir={x,y};
@@ -199,6 +349,20 @@ function syncRoom(next){
   });
   me=people.find(p=>p.name===user);
   if(!me){practice();return;}
+  if(next.race?.target&&old?.race?.id!==next.race.id){beginRun();tell('Kite Run · Catch five gold kites!');}
+  if(next.race&&old?.race?.id===next.race.id&&old.race.caught<next.race.caught){
+    const winner=people.find(p=>p.name===next.race.last);
+    if(winner){wave(winner);tone(910,125,true);speak(winner,'Caught it!');}
+  }
+  if(old?.race?.target&&!next.race?.target){
+    scene.reset();goal=null;
+    if(next.race?.caught===5){
+      const standings=[...next.race.scores].sort((a,b)=>b.points-a.points);
+      const result=standings.map(a=>a.name+' · '+a.points).join('     ');
+      if(!sheet.open||mode==='kites')show('Kite Run results','result',p(result),button('Back to roof',()=>sheet.close(),'gold'));
+      else tell(result);
+    }else{if(mode==='kites')sheet.close();tell(next.notice||'Kite Run ended.');}
+  }
   if(!old&&me.look!==prefs.look)send('look',{look:prefs.look});
   const m=next.chat.at(-1);
   if(m&&m.id!==lastMessage){
@@ -375,16 +539,20 @@ function settings(){
   options.push(button('Clear local data',()=>show('Clear saved items?','erase',
     p('Removes this device’s saved photos, portraits, practice chat, setups and preferences.'),
     button('Clear this device',()=>{for(const k of Object.keys(localStorage))if(k.startsWith('theusual-')||k==='usual-prefs')localStorage.removeItem(k);location.reload();},'danger'),
-    button('Cancel',settings))),privacy(),el('small','THE USUAL    /    0.1 · Private playtest'));
+    button('Cancel',settings))),privacy(),el('small','THE USUAL    /    0.2 · Private playtest'));
   show('Settings','settings',...options);
 }
 $('settings').onclick=settings;
 function arcade(id){
+  if(solo)return tell('Finish the run to open local games.');
   if(room){tell('Leave the live rooftop to open local games.');return;}
+  if(near)try{sessionStorage.setItem('roof-return',near.id);}catch{}
   location.href='/arcade.html#'+id;
 }
 $('games').onclick=()=>{
+  if(solo||room?.race?.target)return raceMenu();
   const options=[button(room?'Bluff · Live table':'Bluff · Play with bots',()=>{sheet.close();openTable();},'gold')];
+  if(!game||!room)options.push(button(room?'Kite Run · Live race':'Kite Run · Solo time trial',raceMenu,'teal'));
   if(room)options.push(p('Other games are on your practice roof. Leave this room to play them.'));
   else{
     const select=el('select');select.setAttribute('aria-label','Seats');
@@ -409,7 +577,7 @@ function openTable(){
   if(people.length<2){crew();tell('Invite at least one friend to start.');return;}
   send('start');
 }
-$('play').onclick=openTable;
+$('play').onclick=()=>use(near);
 function displayTable(){
   stop();goal=null;if(!board.open)board.showModal();
   renderTable(true);scheduleBot();
@@ -436,6 +604,7 @@ function animateThrow(from,own){
   const anim=flying.animate([{transform:'rotate(-14deg)'},{transform:'translate('+dx*.48+'px,'+(dy*.5-45)+'px) rotate(14deg) scale(1.18)'},{transform:'translate('+dx+'px,'+dy+'px) rotate(0)'}],{duration:355,easing:'ease-out'});
   anim.onfinish=()=>flying.remove();
   if(own){
+    me.throwEnd=performance.now()+415;
     const wrist=el('div','','wrist');board.append(wrist);
     wrist.style.left=from.x-12+'px';wrist.style.top=from.y+8+'px';
     wrist.animate([{transform:'translate(15px,80px) rotate(-24deg)',opacity:0},{transform:'translate(0,-26px) rotate(-9deg)',opacity:1,offset:.42},{transform:'translate(28px,95px) rotate(15deg)',opacity:0}],{duration:340}).onfinish=()=>wrist.remove();

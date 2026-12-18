@@ -3,7 +3,7 @@
 | Step | Deliverable | Decision before advancing |
 | --- | --- | --- |
 | 1. Local play | Unity C# rooftop and a separate installable Android practice version | Verify the Unity scene loads in 6.3 LTS. Check one full round on a real phone. |
-| 2. Private session | One host, one to five guests and server-owned Bluff | Use separate accounts. Verify hand secrecy, calls, rejoining and removal on physical devices. |
+| 2. Private session | One host, one to five guests and server-owned Bluff and Kite Run | Use separate accounts. Verify hand secrecy, calls, rejoining and removal on physical devices. |
 | 3. Closed Android prototype | One HTTPS server, a persistent database, a named operator and a fixed application ID | Choose a hosting budget and test restore. Link the Unity scene to the server. Verify the production build rejects HTTP. |
 | 4. More reasons to return | Add Photo Challenger, Thulla and carrom to Unity in that order | Require consent, private media access, file limits, moderation and deletion before sharing player images. |
 | 5. Store preparation | Signed Android App Bundle, original store art, privacy and deletion pages, data declarations and content rating | Confirm Play Console requirements, policy review and testing eligibility in the developer’s account before submission. |

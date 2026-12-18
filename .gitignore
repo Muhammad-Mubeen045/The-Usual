@@ -33,3 +33,5 @@ Unity/*.csproj
 Unity/*.sln*
 tests/dotnet/bin/
 tests/dotnet/obj/
+public/threeCore.js
+public/three.js

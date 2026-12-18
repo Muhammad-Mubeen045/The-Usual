@@ -114,3 +114,29 @@ dialog::backdrop{background:#0b0a19a8;backdrop-filter:blur(4px)}
 @media(max-height:560px){.seat .avatar{display:none}}
 #table::backdrop{background:#131328;backdrop-filter:none}
 .secret{font:600 17px/1.7 monospace;user-select:all;overflow-wrap:anywhere;color:#ffe2ad}
+nav{display:flex;justify-content:space-evenly}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#tags span{position:absolute;left:0;top:0;background:#181527de;color:white;padding:5px 10px;font-size:12px;font-weight:650;border-radius:14px;white-space:nowrap}
+#tags .mine{background:#ffca79;color:#2b1527}
+#tags .speech{background:#fff0d7;color:#272039;max-width:165px;white-space:normal;overflow-wrap:anywhere}
+#tags .place{color:#ffdc9b;font-size:11px;border:1px solid #ffc0794a}
+#mapTools{position:fixed;top:calc(var(--pad) + 64px);right:max(15px,env(safe-area-inset-right));display:flex;align-items:center;gap:7px}
+#explore{border-radius:25px;font-size:13px;padding:10px 14px}
+#banner{top:calc(var(--pad) + 113px)}
+#panel .destination{display:flex;justify-content:space-between;width:100%;padding:14px 18px}
+.destination small{color:#ffca79}
+.is3d #table::backdrop{background:transparent}
+.is3d #table{background:linear-gradient(#111328ee, #111328aa 19%,#11132820 46%,#111328ce 79%,#111328)}
+.is3d #felt{border-color:transparent;background:transparent;box-shadow:none;text-shadow:0 1px 4px #111}
+.is3d #felt:after,.is3d #felt:before{display:none}
+.is3d #felt.ready{border-color:#ffc78099}
+@media(max-height:560px){#banner{top:calc(var(--pad) + 3px)}#mapTools{top:calc(var(--pad) + 50px)}.is3d #felt{background:#18162a77}}
+body:has(#table[open]) :is(header,nav,#mapTools,#tags,#stick,#wave,#play,#banner){visibility:hidden}
+#tags .place{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#compass{position:fixed;top:calc(var(--pad) + 64px);left:14px;display:flex;gap:9px;align-items:center;border-radius:19px;padding:7px 13px;font-size:13px}
+#needle{font-size:25px;line-height:29px;color:#ffcf7a;display:block}
+.plan{position:relative;aspect-ratio:30/24;width:min(100%,355px);margin:auto;border-radius:14px;background:linear-gradient(#a55f46 21%,#865050 21%,#865050 29%,#623c40 29%);border:1px solid #f7bc6a80}
+.plan i,.plan button,.plan span{position:absolute}
+.plan i{border-radius:4px;background:#35243a88}
+.plan button{transform:translate(-50%,-50%);white-space:nowrap;font-size:clamp(10px,2.75vw,12px);min-height:36px;border-radius:16px;background:#141529e6;padding:5px 7px}
+.plan span{pointer-events:none;transform:translate(-50%,-50%);width:11px;height:11px;border:2px solid #26152a;border-radius:50%}
