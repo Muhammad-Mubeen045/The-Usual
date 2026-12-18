@@ -1,3 +1,4 @@
+import {inTown,walkable,plan} from './hood.js';
 // Navigation uses metres, with positive Z toward the front stairs. Preserve existing
 // room packet coordinates so a Unity and a browser player can share a table.
 export const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
@@ -23,6 +24,7 @@ export const rects=[[-8,-2,1.46,1.46],[8,-2,1.22,1.85],[-9,6.4,1.45,1.03],
  [-8.9,-9,2.67,.9],[8.9,-9,2.67,.9],[-12.3,-3.3,.84,.84],[12.3,-3.3,.84,.84],
  [-5.65,8.8,.76,.76],[5.65,8.8,.76,.76]];
 export function constrain(x,z){
+  if(inTown(z))return walkable(x,z);
   x=clamp(x,-14.5,14.5);z=clamp(z,-11.5,11.5);
   if(Math.hypot(x,z)<1.83){
     const t=Math.atan2(z,x);x=Math.cos(t)*1.83;z=Math.sin(t)*1.83;
@@ -55,6 +57,8 @@ const corners=rects.flatMap(([x,z,w,h])=>[-1,1].flatMap(i=>[-1,1].map(j=>({x:x+i
   .filter(a=>distance(a,constrain(a.x,a.z))<.001);
 let edges;
 export function route(a,b){
+  if(inTown(a.z)!==inTown(b.z))return [];
+  if(inTown(a.z))return plan(a,b);
   b=constrain(b.x,b.z);
   if(visible(a,b))return [b];
   if(!edges)edges=corners.map((u,i)=>corners.map((v,j)=>i===j||!visible(u,v)?Infinity:distance(u,v)));

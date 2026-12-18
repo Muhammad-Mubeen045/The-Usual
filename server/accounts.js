@@ -1,3 +1,4 @@
+import {contacts} from './contacts.js';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash, randomBytes, randomUUID, scrypt, timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
@@ -15,6 +16,7 @@ export function accounts(file) {
     CREATE TABLE IF NOT EXISTS blocks(owner TEXT REFERENCES users(id) ON DELETE CASCADE, target TEXT REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(owner,target));
     CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, reporter TEXT, target TEXT, evidence TEXT, created INTEGER);
     CREATE INDEX IF NOT EXISTS exp ON sessions(expires);`);
+  const inbox=contacts(db,fail);
   const q = s=>db.prepare(s);
   let active = 0;
   function newCode(id){
@@ -68,7 +70,7 @@ export function accounts(file) {
     } finally { active--; }
   }
   return {
-    verify,reset,
+    verify,reset,contacts:inbox.action,
     issue(user) {
       const token=randomBytes(32).toString('hex');
       q('INSERT OR REPLACE INTO sessions VALUES(?,?,?)').run(hash(token),user.id,Date.now()+day*7);
@@ -87,6 +89,7 @@ export function accounts(file) {
     blocked(a,b){return !!q('SELECT 1 FROM blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)').get(a,b,b,a);},
     report(a,b,text){q('INSERT INTO reports VALUES(?,?,?,?,?)').run(randomUUID(),a,b,text,Date.now());},
     clean(){
+      inbox.clean();
       q('DELETE FROM sessions WHERE expires<=?').run(Date.now());
       q('DELETE FROM reports WHERE created<?').run(Date.now()-day*30);
     },

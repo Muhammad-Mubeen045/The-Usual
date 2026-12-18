@@ -1,0 +1,42 @@
+.studio .front{background:#1b1c31;position:sticky;top:72px;z-index:1;padding-bottom:8px}
+.mirror{display:block;width:100%;height:min(22dvh,214px);object-fit:contain;background:radial-gradient(ellipse at 50% 95%,#a2614e,#422c48 59%,#231e34);border-radius:18px;touch-action:none}
+.studioButtons,.sliders,.twins{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+#panel .studioButtons button{margin:0;padding:8px;font-size:14px}
+#panel .shareStyle{display:flex;align-items:center;gap:10px}
+#panel .shareStyle input{width:19px;height:19px;flex:none}
+.custom{display:grid;gap:8px}.tones{display:flex;align-items:center;gap:5px}
+.tones span{width:50px;font-size:12px}.tones .tone{min-width:0;padding:0;flex:1;max-width:38px;min-height:31px;aspect-ratio:1;border-radius:50%;text-shadow:0 2px 4px #331}
+.sliders label{min-width:0}.sliders select{width:100%;padding:10px 6px;font-size:14px}
+.sliders input{padding:6px;accent-color:#ffb572}
+#panel button.teal{background:#245e54;color:#d6fff3}
+@media(max-height:530px){.studio .front{position:static}.mirror{height:178px}}
+#extras{position:fixed;top:calc(var(--pad) + 64px);left:max(14px,env(safe-area-inset-left));display:flex;gap:7px}
+#extras button{border-radius:25px;padding:8px 12px}
+body:has(#table[open],#compass:not([hidden])) #extras{display:none}
+.townMap{position:relative;width:min(100%,370px);aspect-ratio:1.06;margin:auto;background:linear-gradient(126deg,#23434a,#525745 51%,#273e4a);border-radius:19px;overflow:hidden}
+.townMap i{position:absolute;background:#26294299;width:4%;height:100%;transform:translateX(-50%)}
+.townMap i.across{width:100%;height:5%;transform:translateY(-50%)}
+.townMap button,.townMap span{position:absolute;transform:translate(-50%,-50%);padding:0;min-height:0;min-width:0;width:7%;aspect-ratio:1;border-radius:50%;background:#ffc577;color:#211833;font-size:12px}
+.townMap span{pointer-events:none;width:4%;border:2px solid white}
+.townMap~.twins button{font-size:13px;justify-content:flex-start;padding:8px}
+@media(max-height:560px){#extras{top:calc(var(--pad) + 50px)}}
+.chessGrid,.ludoGrid{width:min(100%,53dvh);aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);margin:auto;border-radius:8px;overflow:hidden}
+.chessGrid button{min-width:0;min-height:0;padding:0;color:#191830;border:none;border-radius:0;font:clamp(18px,7vw,35px)/1 serif}
+.chessGrid .light{background:#d6b996}.chessGrid .dark{background:#6d8376}.chessGrid .ivory{color:#fff4da;text-shadow:0 1px 2px #15152b,0 -1px 1px #15152b}
+.chessGrid .chosen{background:#b4883d}.chessGrid .legal{box-shadow:inset 0 0 0 4px #ffa627}
+.ludoGrid{grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);gap:1px;background:#3d3849;padding:5px}
+.ludoGrid span{display:grid;place-items:center;font-size:11px;color:#372037;font-weight:800}
+.track{background:#ffeece}.pawn{border-radius:50%;box-shadow:0 1px 4px black;z-index:1}
+button[disabled]{opacity:.38}.tiles,.dominoTile{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.dominoTile{background:#372f48;border-radius:12px;padding:3px}.dominoTile button{padding:5px 10px}
+.bone{background:#fff2d2;color:#28152c;padding:6px 8px;border-radius:6px;font-size:15px}
+.mail{display:grid;max-height:35dvh;overflow:auto;gap:8px;overflow-wrap:anywhere}.mail button{font-size:11px;min-height:30px;padding:4px 8px}
+.activity{width:min(100%,46dvh);margin:auto;display:block;border-radius:17px;touch-action:none;background:#163e42;cursor:crosshair}
+.flat,.memory{width:100%;max-height:47dvh;object-fit:contain;display:block;margin:auto;border-radius:15px;background:linear-gradient(#302943,#49364b);touch-action:none}
+#panel .twins button{min-height:49px;border-radius:15px}
+#panel .twins button:nth-child(4n+1){background:#3d344d}
+#panel .twins button:nth-child(4n+2){background:#234149}
+#panel .twins button:nth-child(4n+3){background:#473039}
+#panel .twins button:nth-child(4n){background:#303753}
+.chessGrid button.ivory{color:#fff6df;-webkit-text-stroke:.65px #fff5d6}
+.chessGrid button{font-variant-emoji:text}

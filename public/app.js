@@ -1,3 +1,8 @@
+import {contactPanel} from './social.js';
+import {makeBoards} from './boards.js';
+import {places,arrivals,inTown,raceTrack} from './hood.js';
+import {createLife} from './life.js';
+import {studio} from './avatar.js';
 import {makeWorld,mapView} from './roof3d.js';
 import {paintFace} from './art.js';
 import {deal,view,move,computer,ranks,suits,rankOf} from './bluff.js';
@@ -75,6 +80,7 @@ else document.body.classList.add('is3d');
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();tell('Graphics interrupted. Restoring the roof…');});
 const resize=()=>scene.resize(prefs.quality);
 window.addEventListener('resize',resize);resize();
+let trial=null,ghost=null;
 let user='',room=null,channel,connection=false,syncing=false;
 let people=[],me,goal,dir={x:0,y:0},lastWalk=0,walkingSent=false;
 let localGame=null,game=null,botTimer,practiceSize=3,practiceChat=[],lastMessage='';
@@ -84,18 +90,18 @@ function spawn(p){
   return {x,y,tx:x,ty:y,waving:0,facing:x>660?-1:1,look:p.seat,...p};
 }
 function practice(){
-  solo=null;room=null;localGame=null;game=null;goal=null;lastMessage='';
+  trial=ghost=solo=null;room=null;localGame=null;game=null;goal=null;lastMessage='';
   clearTimeout(botTimer);if(board.open)board.close();
   const order=[[],[],[0,3],[0,2,4],[0,2,3,4],[0,1,2,4,5],[0,1,2,3,4,5]][practiceSize];
   people=aliases.slice(0,practiceSize).map((name,i)=>spawn({name,seat:order[i],look:i}));
-  me=people[0];me.look=prefs.look;scene.reset();updateHud();
+  me=people[0];me.avatar=prefs.avatar;me.look=prefs.look;scene.reset();updateHud();
 }
 function updateHud(){
-  $('roofname').textContent=room?'Friends’ roof':'My rooftop';
+  $('roofname').textContent=inTown(position(me).z)?'Lahore · Old City':room?'Friends’ roof':'My rooftop';
   $('connection').textContent=(room?(connection?'Live':'Reconnecting'):'Practice')+' · '+people.length+' here';
   $('rooms').classList.toggle('live',!!room&&connection);
   near=closest();inSky=scene.sky;
-  const action=(solo||room?.race?.target)?'Kite Run':inSky?'Back to roof':!near?'Explore':near.id!=='bluff'?near.action:game?'Back to table':room&&!room.host?'View table':'Play Bluff';
+  const action=trial?'Circuit':(solo||room?.race?.target)?'Kite Run':inSky?'Back to roof':!near?'Explore':near.id!=='bluff'?near.action:game?'Back to table':room&&!room.host?'View table':'Play Bluff';
   $('play').replaceChildren(icon('play'),action);
 }
 practice();
@@ -104,6 +110,7 @@ try{
   sessionStorage.removeItem('roof-return');
   if(saved){
     const site=sites.find(s=>s.id===saved);
+    if(!site&&arrivals.some(s=>s.id===saved))setTimeout(()=>arrive(saved),0);
     if(site){Object.assign(me,pack(site.dx,site.dz),{angle:Math.PI});updateHud();}
   }
 }catch{}
@@ -173,6 +180,8 @@ function chase(now){
 }
 function position(a){return unpack(a.x,a.y);}
 function go(s){
+  if(trial)return;
+  if(town()!==inTown(s.z))return arrive(inTown(s.z)?s.id:'terrace');
   if(solo||room?.race?.target)return;
   scene.reset();
   goal=route(position(me),{x:s.dx,z:s.dz});
@@ -180,6 +189,8 @@ function go(s){
   $('banner').hidden=false;$('banner').textContent='Walking to '+s.title;
 }
 function use(s){
+  if(trial)return stopChoice();
+  if(town())return s?street(s):townMap();
   if(solo||room?.race?.target)return raceMenu();
   if(!s)return map();
   if(s.id==='sky'&&!document.body.classList.contains('is3d'))return tell('Sky view needs WebGL 2.');
@@ -211,14 +222,104 @@ function map(){
     pin.style.left=(pos.x+15)/30*100+'%';pin.style.top=(pos.z+12)/24*100+'%';
     pin.style.background=person===me?'#ffe189':palettes[person.look];pin.title=person.name;plan.append(pin);
   }
-  show('Explore the roof','map',plan,p('You are the gold dot. Tap a place to walk there. Drag the view to look around and pinch to zoom.'),...choices);
+  show('Explore the roof','map',button('Explore neighbourhood',townMap,'gold'),plan,p('You are the gold dot. Tap a place to walk there. Drag the view to look around and pinch to zoom.'),...choices);
 }
-canvas.addEventListener('visit',e=>{const s=sites.find(v=>v.id===e.detail);if(s)go(s);});
-$('explore').onclick=map;
+canvas.addEventListener('visit',e=>{const s=[...sites,...places].find(v=>v.id===e.detail);if(s)go(s);});
+const town=()=>inTown(position(me).z);
+function pose(kind,person=me){
+  person.pose=kind;person.poseUntil=performance.now()+(kind==='jump'?700:kind==='sit'?45000:4800);
+  if(person===me&&room)send('pose',{pose:kind});
+  if(person===me)tone(600,70,true);
+}
+async function arrive(id){
+  if(solo||room?.race?.target)return tell('Finish Kite Run first.');
+  const stopAt=arrivals.find(s=>s.id===id);if(!stopAt)return;
+  if(room&&!await send('travel',{stop:id}))return;
+  stop();goal=null;trial=ghost=null;scene.reset();
+  if(sheet.open)sheet.close();
+  Object.assign(me,pack(stopAt.x,stopAt.z),{angle:0,ride:0,poseUntil:0});
+  if(!room)people.slice(1).forEach((bot,i)=>{
+    const [x,y]=seats[bot.seat],a=constrain(stopAt.x+(i%2?-1:1)*(2+i*.45),stopAt.z-1.5-Math.floor(i/2));
+    Object.assign(bot,id==='terrace'?{x,y}:pack(a.x,a.z),{angle:i%2?.65:-.65});
+  });
+  updateHud();tone(688,100,true);
+}
+function townMap(){
+  if(solo||room?.race?.target)return raceMenu();
+  const plan=el('div','','townMap'),options=el('div','','twins');
+  const roads=[-83,-44,0,44,83];
+  for(const x of roads){const line=el('i');line.style.left=(50+x/2)+'%';plan.append(line);}
+  for(const z of [96,132,166]){const line=el('i','','across');line.style.top=(z-32)/2+'%';plan.append(line);}
+  for(const [i,s] of places.entries()){
+    const id=s.id==='roof'?'terrace':s.id;
+    const b=button((i+1)+'  '+s.title,()=>arrive(id));b.dataset.stop=id;options.append(b);
+    const mark=button(i+1,()=>arrive(id));mark.title=s.title;
+    mark.style.left=(50+s.x/2)+'%';mark.style.top=(s.z-32)/2+'%';plan.append(mark);
+  }
+  for(const a of people){
+    const pos=position(a);if(!inTown(pos.z))continue;
+    const dot=el('span');dot.style.left=(50+pos.x/2)+'%';dot.style.top=(pos.z-32)/2+'%';
+    dot.style.background=a===me?'#ffdb69':palettes[a.look];plan.append(dot);
+  }
+  show('The neighbourhood','town',button(town()?'Return to rooftop':'Visit Market Square',()=>arrive(town()?'terrace':'square'),'gold'),plan,
+    p('Tap a number for a quick ride. On the street, tap a sign to walk to it.'),options);
+}
+async function ride(n){
+  if(room&&!await send('ride',{ride:n}))return;
+  me.ride=n;me.poseUntil=0;if(sheet.open)sheet.close();updateHud();
+}
+function garage(){
+  show('Motor club','garage',p('Drive with the joystick or tap a street. Head to Time trial to race your best run.'),...['Walk','Bicycle','Motorbike','City car'].map((s,i)=>button(s,()=>ride(i),(me.ride||0)===i?'gold':'')),
+    button('Go to time trial',()=>arrive('course')));
+}
+async function startTrial(){
+  if(!me.ride)await ride(2);
+  if(!me.ride)return;
+  if(sheet.open)sheet.close();scene.reset();goal=null;
+  trial={start:performance.now(),index:1,frames:[],ride:me.ride};
+  try{ghost=JSON.parse(localStorage.getItem('theusual-drive-'+me.ride));}catch{ghost=null;}
+}
+function stopTrial(){trial=ghost=null;me.ghost=null;me.gate=null;$('compass').hidden=true;}
+function driving(now){
+  if(!trial){me.gate=me.ghost=null;return;}
+  const a=position(me),elapsed=now-trial.start;
+  if(elapsed>300000||!town()){stopTrial();tell('Time trial ended.');return;}
+  if(!trial.frames.length||elapsed-trial.frames.at(-1)[0]>100)trial.frames.push([Math.round(elapsed),+a.x.toFixed(2),+a.z.toFixed(2),+(me.angle||0).toFixed(2)]);
+  me.ghost=ghost?.frames?.find(f=>f[0]>=elapsed);
+  const [x,z]=raceTrack[trial.index];me.gate={x,z};
+  const dx=x-a.x,dz=z-a.z,d=Math.hypot(dx,dz);
+  $('compass').hidden=false;$('needle').style.transform='rotate('+(Math.atan2(dx,-dz)+scene.yaw)+'rad)';
+  $('progress').textContent='Gate '+trial.index+'/'+(raceTrack.length-1)+' · '+Math.ceil(d)+' m';
+  $('score').textContent=(elapsed/1000).toFixed(1)+' s';
+  if(d<4.5){
+    tone(880,160,true);
+    if(++trial.index===raceTrack.length){
+      const best=(!ghost||elapsed<ghost.time);
+      if(best)try{localStorage.setItem('theusual-drive-'+trial.ride,JSON.stringify({time:elapsed,frames:trial.frames}));}catch{tell('Storage full. Replay not saved.');}
+      stopTrial();show('Finish line','finish',p((elapsed/1000).toFixed(1)+' seconds'+(best?' · New record':'')),button('Race again',startTrial,'gold'));
+    }
+  }
+}
+function street(s){
+  if(s.id==='roof')return arrive('terrace');
+  if(s.id==='style')return look();
+  if(s.id==='garage')return garage();
+  if(s.id==='course')return show('Street circuit','course',p('Follow the arrow through eleven gates. Your fastest run for each vehicle becomes a ghost you can race.'),button('Start time trial',startTrial,'gold'),button('Choose vehicle',garage));
+  if(s.id==='lounge')return $('games').click();
+  life.place(s.id);
+}
+function stopChoice(){
+  if(trial)return show('Time trial','drive',button('Continue',()=>sheet.close(),'gold'),button('Quit race',()=>{stopTrial();sheet.close();updateHud();}));
+  if(town())townMap();else map();
+}
+$('town').onclick=()=>trial?stopChoice():townMap();
+$('actions').onclick=()=>life.phone();
+$('explore').onclick=()=>stopChoice();
+
 $('reset').onclick=()=>{scene.reset();updateHud();};
 function closest(){
   const a=position(me);
-  return sites.find(s=>Math.hypot(s.x-a.x,s.z-a.z)<=s.r);
+  return (inTown(a.z)?places:sites).find(s=>Math.hypot(s.x-a.x,s.z-a.z)<=s.r);
 }
 function frame(now){
   requestAnimationFrame(frame);
@@ -235,10 +336,12 @@ function frame(now){
       const b=unpack(a.tx,a.ty);dx=b.x-at.x;dz=b.z-at.z;
     }
     const mag=Math.hypot(dx,dz),direct=a===me&&!goal;
-    const step=direct?dt*3.9*Math.min(mag,1):Math.min(mag,dt*(a===me?4.4:6));
+    const speed=inTown(at.z)?[6.4,10.6,16.5,19.5][a.ride||0]:4.35;
+    const step=direct?dt*speed*Math.min(mag,1):Math.min(mag,dt*(a===me?speed:Math.max(6,speed*1.3)));
     a.walking=mag>(direct?.084:.001);
     if(a.walking){
       if(a===me&&scene.sky)scene.reset();
+      if(a.pose==='sit')a.poseUntil=0;
       a.angle=Math.atan2(dx,dz);a.facing=dx>0?1:-1;
       const next=constrain(at.x+dx*step/mag,at.z+dz*step/mag);
       Object.assign(a,pack(next.x,next.z));
@@ -256,7 +359,7 @@ function frame(now){
       if(room?.race?.target&&Number.isFinite(me.tx)){Object.assign(me,{x:me.tx,y:me.ty});goal=null;}
     }).finally(()=>syncing=false);
   }
-  chase(now);
+  if(!trial)chase(now);driving(now);
   scene.render(people,me,now,prefs.motion,board.open,room?.race?.target||solo?.target);
 }
 requestAnimationFrame(frame);
@@ -334,6 +437,7 @@ async function send(action,body={}){
 function syncRoom(next){
   const old=room;
   if(!next){
+    boards.sync(null);
     if(room){practice();if(sheet.open)sheet.close();tell('You’re back on your practice roof.');}
     return;
   }
@@ -342,7 +446,10 @@ function syncRoom(next){
   people=next.players.map(p=>{
     const prior=old&&people.find(a=>a.name===p.name);
     const a=prior||spawn(p);
-    a.tx=p.x;a.ty=p.y;a.look=p.look;
+    if(p.name!==user&&(a.lastTrip!==p.lastTrip||inTown(position(a).z)!==inTown(unpack(p.x,p.y).z)))Object.assign(a,{x:p.x,y:p.y});
+    if(prior&&a.posed!==p.posed&&p.pose){a.pose=p.pose;a.poseUntil=performance.now()+(p.pose==='sit'?45000:p.pose==='jump'?700:4800);}
+    a.lastTrip=p.lastTrip;a.posed=p.posed;a.ride=p.ride||0;
+    a.tx=p.x;a.ty=p.y;a.look=p.look;a.avatar=p.name===user?prefs.avatar:p.avatar;
     if(prior&&p.wave!==a.wave)wave(a);
     a.wave=p.wave;
     return a;
@@ -363,7 +470,13 @@ function syncRoom(next){
       else tell(result);
     }else{if(mode==='kites')sheet.close();tell(next.notice||'Kite Run ended.');}
   }
-  if(!old&&me.look!==prefs.look)send('look',{look:prefs.look});
+  if(next.offer&&next.offer.id!==old?.offer?.id){
+    const id=next.offer.id;
+    show('High five?','offer',p(next.offer.from+' is offering a high five.'),button('Accept',async()=>{if(await send('respond',{id,yes:true}))sheet.close();},'gold'),button('Pass',()=>{send('respond',{id,yes:false});sheet.close();}));
+  }
+  if(old?.offer&&!next.offer&&mode==='offer')sheet.close();
+  boards.sync(next.board);
+  if(!old)send('look',{look:prefs.look,avatar:prefs.shareStyle?prefs.avatar:null});
   const m=next.chat.at(-1);
   if(m&&m.id!==lastMessage){
     lastMessage=m.id;speak(people.find(a=>a.name===m.name),m.text);
@@ -451,7 +564,7 @@ function login(signup=false,reset=false){
 }
 function crew(){
   if(!user){login();return;}
-  const bits=[p('Signed in as '+user)];
+  const bits=[p('Signed in as '+user),button('Friends & mail',contacts,'teal')];
   if(!room){
     const pair=field('Invite from a friend','text','8-character code','off'), code=pair[1];
     code.maxLength=8;code.autocapitalize='characters';
@@ -472,7 +585,7 @@ function crew(){
           button('Block and leave',()=>send('block',{name:a.name}),'danger'),button('Cancel',crew))));
       }bits.push(r);
     }
-    if(room.host&&game)bits.push(button('End round for everyone',async()=>{if(await send('end'))crew();}));
+    if(room.host&&(game||room.board))bits.push(button('End round for everyone',async()=>{if(await send('end'))crew();}));
     bits.push(button('Leave rooftop',()=>send('leave'),'danger'));
   }
   bits.push(button('Sign out',async()=>{if(await send('logout'))signOut();}));
@@ -511,16 +624,11 @@ function chatPanel(){
 }
 $('chat').onclick=$('talk').onclick=chatPanel;
 function look(){
-  const colors=row();
-  palettes.forEach((col,i)=>{
-    const b=button(i===prefs.look?'✓':'',async()=>{
-      if(room&&!await send('look',{look:i}))return;
-      prefs.look=me.look=i;save();sheet.close();tone();
-    },'swatch');
-    b.style.background=col;b.setAttribute('aria-label','Outfit '+(i+1));colors.append(b);
-  });
-  show('Your style','style',p('Choose your rooftop character and jacket.'),colors,
-    p('Selfie portraits stay in the local game collection.'),button('Local portrait studio',()=>arcade('new-player')));
+  const submit=async(look,avatar,shareStyle)=>{
+    if(room&&!await send('look',{look,avatar:shareStyle?avatar:null}))return false;
+    Object.assign(prefs,{look,avatar,shareStyle});save();Object.assign(me,{look,avatar,angle:scene.yaw});tone(750,135,true);return true;
+  };
+  studio({el,p,row,button,show,sheet,prefs,submit,tell,reset:()=>submit(0,null,false)});
 }
 $('look').onclick=look;
 function settings(){
@@ -537,22 +645,28 @@ function settings(){
       label,button('Permanently delete',async()=>{if(await send('delete',{password:pass.value})){signOut();tell('Account deleted.');}},'danger'),button('Cancel',settings));
   },'danger'));
   options.push(button('Clear local data',()=>show('Clear saved items?','erase',
-    p('Removes this device’s saved photos, portraits, practice chat, setups and preferences.'),
+    p('Removes local photos, your saved avatar, capsules, replays, decorations and preferences for this profile.'),
     button('Clear this device',()=>{for(const k of Object.keys(localStorage))if(k.startsWith('theusual-')||k==='usual-prefs')localStorage.removeItem(k);location.reload();},'danger'),
-    button('Cancel',settings))),privacy(),el('small','THE USUAL    /    0.2 · Private playtest'));
+    button('Cancel',settings))),privacy(),el('small','THE USUAL    /    0.3 · Private playtest'));
   show('Settings','settings',...options);
 }
 $('settings').onclick=settings;
 function arcade(id){
-  if(solo)return tell('Finish the run to open local games.');
+  if(solo||trial)return tell('Finish the run to open local games.');
   if(room){tell('Leave the live rooftop to open local games.');return;}
-  if(near)try{sessionStorage.setItem('roof-return',near.id);}catch{}
+  try{sessionStorage.setItem('roof-return',near?.id||(town()?'square':'bluff'));}catch{}
   location.href='/arcade.html#'+id;
 }
 $('games').onclick=()=>{
+  if(trial)return stopChoice();
   if(solo||room?.race?.target)return raceMenu();
+  if(room?.board){sheet.close();return setTimeout(()=>boards.menu(room.board.kind),20);}
   const options=[button(room?'Bluff · Live table':'Bluff · Play with bots',()=>{sheet.close();openTable();},'gold')];
-  if(!game||!room)options.push(button(room?'Kite Run · Live race':'Kite Run · Solo time trial',raceMenu,'teal'));
+  if(!town()&&(!game||!room))options.push(button(room?'Kite Run · Live race':'Kite Run · Solo time trial',raceMenu,'teal'));
+  const tables=el('div','','twins');
+  for(const [id,name] of [['chess','Chess'],['ludo','Ludo'],['domino','Dominoes']])tables.append(button(name,()=>boards.menu(id)));
+  options.push(el('h3',room?'Private tables':'Pass and play'),tables);
+  options.push(row(button('Sports ground',life.games.sports),button('Pocket pool',life.games.pool)));
   if(room)options.push(p('Other games are on your practice roof. Leave this room to play them.'));
   else{
     const select=el('select');select.setAttribute('aria-label','Seats');
@@ -700,3 +814,8 @@ function fitHand(){
   hand.classList.toggle('crowded',step<23);
 }
 window.addEventListener('resize',fitHand);
+
+const boards=makeBoards({show,el,button,p,row,sheet,send,state:()=>({room,user}),tell,tone});
+const contacts=contactPanel({api,show,el,row,p,button,tell,sheet,state:()=>({room})});
+const life=createLife({contacts,crew,el,button,p,row,show,sheet,scene,save,prefs,tone,tell,pose,garage,look,arcade,townMap,send,api,arrive,voice:null,
+  state:()=>({room,user,me,people,town:town(),trial,solo})});

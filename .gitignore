@@ -35,3 +35,6 @@ tests/dotnet/bin/
 tests/dotnet/obj/
 public/threeCore.js
 public/three.js
+public/chess.js
+public/landmarks.js
+public/weights.js

@@ -34,6 +34,17 @@ try{
   await a.getByText('beta',{exact:true}).waitFor();
   await a.locator('.close').tap();
   await a.locator('#games').tap();
+  await a.getByRole('button',{name:'Chess',exact:true}).tap();
+  await b.locator('.chessGrid').waitFor();
+  await a.locator('[aria-label="e2"]').tap();
+  await a.locator('[aria-label="e4"]').tap();
+  await b.getByText('alpha · e4',{exact:true}).waitFor();
+  await b.locator('[aria-label="e7"]').tap();await b.locator('[aria-label="e5"]').tap();
+  await a.getByText('beta · e5',{exact:true}).waitFor();
+  await a.getByText('Close board for everyone').tap();
+  await b.locator('#sheet').waitFor({state:'hidden'});
+  console.log('Private chess with two turns passed.');
+  await a.locator('#games').tap();
   await a.getByText('Kite Run · Live race',{exact:true}).tap();
   await a.getByText('Start for everyone',{exact:true}).tap();
   await b.locator('#compass').waitFor({state:'visible'});

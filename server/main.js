@@ -7,7 +7,7 @@ import {accounts,fail} from './accounts.js';
 import {rooms} from './rooms.js';
 
 const dir=fileURLToPath(new URL('../public/',import.meta.url));
-const assets=['three.js','threeCore.js','roof3d.js','index.html','ui.css','art.js','app.js','bluff.js','space.js','arcade.html','arcade.js','arcade.css','roof.webp','privacy.html','icon.svg'];
+const assets=['apartment.js','play.js','styleData.js','landmarks.js','weights.js','chess.js','avatar.js','hood.js','boards.js','life.js','district.js','social.js','activities.js','update.css','three.js','threeCore.js','roof3d.js','index.html','ui.css','art.js','app.js','bluff.js','space.js','arcade.html','arcade.js','arcade.css','roof.webp','privacy.html','icon.svg'];
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.webp':'image/webp','.svg':'image/svg+xml'};
 const originPattern=/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 export function makeServer({file=':memory:',origin,proxy=false}) {
@@ -118,6 +118,14 @@ export function makeServer({file=':memory:',origin,proxy=false}) {
         }else auth.logout(token);
         closeStream(user.id);world.leave(user.id);
         setCookie('');return reply(200,{ok:true});
+      }
+      if(action==='contacts'){
+        limit('contacts:'+user.id,90);
+        if(b.op==='ask'||b.op==='report')limit(b.op+':'+user.id,10);
+        if(b.op==='write')limit('letters:'+user.id,26);
+        const data=auth.contacts(auth,user,b,streams);
+        if(b.op==='block')world.leave(user.id);
+        return reply(200,data);
       }
       if(action!=='walk')limit('actions:'+user.id,100);
       if(['chat','join','create','report','wave'].includes(action))limit(action+':'+user.id,action==='chat'?30:15);

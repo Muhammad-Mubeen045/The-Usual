@@ -1,7 +1,11 @@
+import {Chess} from 'chess.js';
+import {create,take,publicBoard} from '../public/play.js';
+import {arrivals,inTown} from '../public/hood.js';
+import {valid} from '../public/styleData.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import {fail} from './accounts.js';
 import {deal,move,view} from '../public/bluff.js';
-import {bound,seats,unpack,route,nextDrop,drops} from '../public/space.js';
+import {pack,bound,seats,unpack,route,nextDrop,drops} from '../public/space.js';
 
 const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const code=()=>Array.from({length:8},()=>alphabet[randomInt(alphabet.length)]).join('');
@@ -29,6 +33,7 @@ export function rooms(auth,notify) {
     r.players=r.players.filter(p=>p.id!==id);
     r.chat=r.chat.filter(m=>m.uid!==id);
     if(r.race){r.race=null;r.notice='Kite Run ended when a player left.';}
+    if(r.board){r.board=null;r.notice='Board closed when a player left.';}
     if(r.game) {r.game=null;r.notice='A seat opened. The host can deal again.';}
     if(!r.players.length) invited.delete(r.code);
     else if(host) rotate(r);
@@ -39,11 +44,12 @@ export function rooms(auth,notify) {
     if(!r)return null;
     const me=r.players.find(p=>p.id===id);
     const host=r.players[0]===me;
+    const offer=me.offer?.until>Date.now()&&r.players.some(v=>v.id===me.offer.source)?{id:me.offer.id,from:me.offer.from}:null;
     return {
-      host, code:host?r.code:null, until:host?r.until:null,
-      players:r.players.map(({name,x,y,seat,look,wave})=>({name,x,y,seat,look,wave})),
+      host,offer, code:host?r.code:null, until:host?r.until:null,
+      players:r.players.map(({name,x,y,seat,look,wave,avatar,ride,pose,posed,lastTrip})=>({name,x,y,seat,look,wave,avatar,ride,pose,posed,lastTrip})),
       chat:r.chat.map(({id,name,text})=>({id,name,text})),notice:r.notice,
-      race:r.race||null,
+      board:publicBoard(r.board,me.name),race:r.race||null,
       game:r.game?{...view(r.game,me.name),round:r.round}:null
     };
   }
@@ -64,13 +70,14 @@ export function rooms(auth,notify) {
       if(room.race?.target)fail(409,'Join after Kite Run.');
       room.race=null;
       if(room.game?.winners.length)room.game=null;
-      if(room.game)fail(409,'The table is playing. Join between rounds.');
+      if(room.board?.result)room.board=null;
+      if(room.board||room.game)fail(409,'The table is playing. Join between rounds.');
       return enter(room,u);
     }
     if(!r)fail(403,'Join a rooftop first.');
     const p=r.players.find(p=>p.id===u.id);
     p.last=Date.now();
-    if(['start','rotate','remove','end','race'].includes(action)&&p!==r.players[0])
+    if(['start','rotate','remove','end','race','board'].includes(action)&&p!==r.players[0])
       fail(403,'Only the host can do that.');
     switch(action) {
       case 'rotate':rotate(r);break;
@@ -94,10 +101,47 @@ export function rooms(auth,notify) {
       }
       case 'look':
         if(!Number.isInteger(b.look)||b.look<0||b.look>5)fail(400,'Select a jacket.');
-        p.look=b.look;break;
+        if(b.avatar!=null&&!valid(b.avatar))fail(400,'Invalid character choices.');
+        p.avatar=b.avatar??null;p.look=b.look;break;
+      case 'board':{
+        if(r.game||r.race?.target||r.board)fail(409,'Close the current game first.');
+        try{r.board=create(b.kind,r.players.map(p=>p.name),randomInt);r.board.round=randomUUID();}
+        catch{fail(400,'Chess needs two players. Ludo and dominoes need two to four.');}
+        break;
+      }
+      case 'piece':{
+        try{take(r.board,p.name,b,randomInt,Chess);}catch{fail(409,'That move is unavailable. Check the turn and try again.');}
+        break;
+      }
+      case 'travel':{
+        const stop=arrivals.find(s=>s.id===b.stop);
+        if(!stop||r.board||r.race?.target||r.game&&!r.game.winners.length)fail(409,'Travel after the round ends.');
+        Object.assign(p,pack(stop.x,stop.z));p.ride=0;p.lastTrip=(p.lastTrip||0)+1;break;
+      }
+      case 'offer':{
+        const target=r.players.find(v=>v.name===b.name);
+        if(!target||p===target||Math.hypot((target.x-p.x)/83,(target.y-p.y)/63)>5.5)fail(409,'Move closer first.');
+        if(target.offer?.until>Date.now()||Date.now()-(p.offered||0)<10000)fail(409,'Wait before offering again.');
+        p.offered=Date.now();target.offer={source:u.id,id:randomUUID(),from:p.name,until:Date.now()+18000};break;
+      }
+      case 'respond':{
+        const other=r.players.find(v=>v.id===p.offer?.source);
+        if(!other||!p.offer||p.offer.id!==b.id||p.offer.until<Date.now()||Math.hypot((other.x-p.x)/83,(other.y-p.y)/63)>5.5)fail(409,'Invitation has expired.');
+        if(b.yes===true)for(const a of [p,other]){a.pose='salute';a.posed=Date.now();}
+        delete p.offer;break;
+      }
+      case 'pose':{
+        if(!['dance','clap','chai','sit','jump','wave','salute','celebrate'].includes(b.pose))fail(400,'Unknown pose.');
+        p.pose=b.pose;p.posed=Date.now();break;
+      }
+      case 'ride':{
+        if(!Number.isInteger(b.ride)||b.ride<0||b.ride>3||!inTown(unpack(p.x,p.y).z))fail(400,'Use the garage in town.');
+        p.ride=b.ride;break;
+      }
       case 'walk':{
         if(![b.x,b.y].every(Number.isFinite))fail(400,'Invalid position.');
         const allowed=bound(b.x,b.y);
+        if(inTown(unpack(p.x,p.y).z)!==inTown(unpack(allowed.x,allowed.y).z))fail(409,'Use the map to switch locations.');
         if(r.race?.target){
           // Debit metres along an unobstructed path. Never accept a client score,
           // target or clock. Allow packets to arrive in small bursts.
@@ -120,7 +164,8 @@ export function rooms(auth,notify) {
       }
       case 'wave':p.wave=Date.now();break;
       case 'race':{
-        if(r.players.length<2||r.game||r.race?.target)fail(409,'Need two players and a free roof.');
+        if(r.players.some(a=>inTown(unpack(a.x,a.y).z)))fail(409,'Meet on the rooftop for Kite Run.');
+        if(r.players.length<2||r.board||r.game||r.race?.target)fail(409,'Need two players and a free roof.');
         r.notice='';
         for(const a of r.players){a.credit=1.5;a.movedAt=p.last;}
         const options=drops.filter(d=>r.players.every(a=>{
@@ -133,10 +178,10 @@ export function rooms(auth,notify) {
       case 'start':
         if(r.race?.target)fail(409,'Finish Kite Run first.');
         r.race=null;
-        if(r.players.length<2||r.game&&!r.game.winners.length)fail(409,'Need two players and a free table.');
+        if(r.players.length<2||r.board||r.game&&!r.game.winners.length)fail(409,'Need two players and a free table.');
         r.round=randomUUID();r.notice='';
         r.game=deal(r.players.map(p=>p.name),randomInt);break;
-      case 'end':r.notice=r.race?'Host ended Kite Run.':'Host closed the table.';r.race=null;r.game=null;break;
+      case 'end':r.notice=r.race?'Host ended Kite Run.':'Host closed the table.';r.race=null;r.game=null;r.board=null;break;
       case 'move':
         if(!r.game||r.round!==b.round)fail(409,'That round has ended.');
         try {move(r.game,u.name,b);}catch(err){fail(409,err.message);}

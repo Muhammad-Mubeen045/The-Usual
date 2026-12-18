@@ -1,3 +1,6 @@
+import {places,inTown,blocks} from './hood.js';
+import {buildDistrict} from './district.js';
+import {rig} from './avatar.js';
 import * as T from './three.js';
 import {clamp,sites,height,unpack,palettes,rects} from './space.js';
 
@@ -42,7 +45,8 @@ function roundGeo(){
 export function makeWorld(canvas,context){
   const renderer=new T.WebGLRenderer({canvas,context,alpha:false,antialias:true,powerPreference:'high-performance'});
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(63,1,.05,170),pick=new T.Raycaster();
-  const city=new T.Group();scene.add(city);
+  const city=new T.Group(),hood=new T.Group(),roof=new T.Group();roof.add(city);scene.add(roof,hood);
+  let neighbourhood=false,inDistrict=false;
   let seed=346;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   scene.background=new T.Color('#ee9a79');scene.fog=new T.FogExp2('#d88e93',.014);
@@ -66,13 +70,13 @@ export function makeWorld(canvas,context){
     for(const {shape,bright,items} of batch.values()){
       const obj=new T.InstancedMesh(geo[shape],bright?flat:lit,items.length);
       items.forEach(([m,col],i)=>{obj.setMatrixAt(i,m);obj.setColorAt(i,scratch.set(col));});
-      city.add(obj);
+      (neighbourhood?hood:city).add(obj);
     }
     batch.clear();
   }
   const plane=(x,y,z,w,h,map,rx=0,ry=0,disc=false)=>{
     const mesh=new T.Mesh(disc?geo.circle:geo.plane,new T.MeshBasicMaterial({map,side:T.DoubleSide}));
-    mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,0);mesh.scale.set(w,h,1);scene.add(mesh);return mesh;
+    mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,0);mesh.scale.set(w,h,1);(neighbourhood?hood:roof).add(mesh);return mesh;
   };
   const skyTex=texture(2048,1024,(p,w,h)=>{
     const sky=p.createLinearGradient(0,180,0,548);
@@ -93,7 +97,7 @@ export function makeWorld(canvas,context){
   function patches(list,light){
     const mat=new T.MeshBasicMaterial({map:soft,color:light?'#ffb148':'#190f27',transparent:true,opacity:light?.44:.78,depthWrite:false,blending:light?T.AdditiveBlending:T.NormalBlending});
     const obj=new T.InstancedMesh(geo.plane,mat,list.length);
-    list.forEach(([x,y,z,w,h],i)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,1);dummy.rotation.set(-PI/2,0,0);dummy.updateMatrix();obj.setMatrixAt(i,dummy.matrix);});scene.add(obj);
+    list.forEach(([x,y,z,w,h],i)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,1);dummy.rotation.set(-PI/2,0,0);dummy.updateMatrix();obj.setMatrixAt(i,dummy.matrix);});roof.add(obj);
   }
   // Four-sided skyline, window lights, roof tanks and domes.
   for(let s=0;s<4;s++)for(let row=0;row<3;row++){
@@ -264,61 +268,24 @@ export function makeWorld(canvas,context){
     if(node.textContent!==text)node.textContent=text;
     node.style.transform='translate(-50%,-100%) translate('+Math.round(innerWidth*(.5+.5*proj.x))+'px,'+Math.round(innerHeight*(.5-.5*proj.y))+'px)';
   }
-  const placeTags=sites.map(s=>{
+  const allSites=[...sites,...places];
+  const placeTags=allSites.map(s=>{
     const node=tag('place');node.onclick=()=>canvas.dispatchEvent(new CustomEvent('visit',{detail:s.id}));return node;
   });
-  const actors=[],skin=['#d5885e','#b8724a','#eba677','#bf7958','#f0a87b','#aa6547'];
+  const actors=[];
   const shadowMat=new T.MeshBasicMaterial({map:soft,color:'#1b142a',transparent:true,opacity:.75,depthWrite:false});
   const cloth=new T.MeshLambertMaterial();
   // Animate local skeletons, then upload their parts in batches across all six seats.
   const bodyMeshes={};
   for(const k of ['round','box','ball','pole']){
-    const mesh=new T.InstancedMesh(geo[k],cloth,6*48);
+    const mesh=new T.InstancedMesh(geo[k],cloth,6*64);
     mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     scene.add(mesh);bodyMeshes[k]=mesh;
   }
-  function actor(look){
-    const body=new T.Group(),parts=[],hair='#251e2a',jeans='#2a3048',shoe='#fff5df',c=palettes[look],face=skin[look];
-    function joint(parent,x,y,z){
-      const j=new T.Group();j.position.set(x,y,z);parent.add(j);return j;
-    }
-    const part=(group,x,y,z,w,h,d,color,kind='round')=>{
-      const v=joint(group,x,y,z);v.scale.set(w,h,d);parts.push([v,new T.Color(color),kind]);return v;
-    };
-    const top=joint(body,0,.84,0),head=joint(top,0,.88,.012);
-    part(top,0,.3,0,.615,.72,.391,c);
-    part(top,0,.03,0,.57,.09,.4,jeans);
-    part(top,0,.36,.2,.2,.54,.02,shoe,'box');
-    part(top,0,.635,-.071,.641,.218,.512,c);
-    part(top,0,.641,0,.226,.23,.235,face,'pole');
-    part(head,0,.069,0,.494,.552,.452,face);
-    part(head,0,.31,-.028,.55,.215,.506,hair);
-    part(head,0,.197,-.141,.527,.305,.232,hair);
-    part(head,-.133,.225,.182,.309,.157,.127,hair).rotation.z=.17;
-    if(look%3===2){
-      part(head,0,.008,-.19,.609,.75,.343,hair);part(head,0,.364,-.25,.354,.366,.432,hair,'ball');
-    }else if(look%3===1){
-      part(head,0,.35,0,.563,.245,.58,jeans);
-      part(head,0,.275,.263,.547,.055,.349,c);
-    }else part(head,0,-.153,.059,.481,.143,.363,'#603735');
-    part(head,0,-.106,.239,.103,.018,.012,'#582d37');
-    part(head,0,-.013,.229,.064,.075,.05,face);
-    const arms=[],legs=[];
-    for(const s of [-1,1]){
-      part(head,s*.106,.04,.229,.045,.061,.016,hair);
-      part(head,s*.107,.108,.23,.104,.023,.016,hair).rotation.z=-s*.09;
-      part(head,s*.249,.024,0,.062,.146,.098,face);
-      const a=joint(top,s*.347,.539,0);arms.push(a);
-      part(a,0,-.17,0,.2,.504,.282,c);
-      part(a,0,-.447,.018,.162,.133,.196,jeans);
-      part(a,0,-.56,.036,.171,.218,.178,face);
-      const l=joint(body,s*.149,.83,0);legs.push(l);
-      part(l,0,-.346,0,.257,.695,.3,jeans);
-      part(l,0,-.68,.063,.268,.177,.422,shoe);
-      part(l,0,-.784,.063,.276,.078,.433,'#cdac9f');
-    }
+  function actor(look,avatar){
+    const built=rig(look,avatar);
     const shadow=new T.Mesh(geo.plane,shadowMat);shadow.rotation.x=-PI/2;shadow.scale.set(1.6,1.03,1);scene.add(shadow);
-    return {look,body,top,head,arms,legs,parts,shadow,name:tag('person'),yaw:null};
+    return {look,...built,key:JSON.stringify(avatar),shadow,name:tag('person'),yaw:null};
   }
   // Four paper panels folded about a raised spine, with a trailing ribbon.
   const kite=new T.Group(),paper=new T.BufferGeometry();
@@ -340,8 +307,99 @@ export function makeWorld(canvas,context){
   const circle=new T.Mesh(new T.RingGeometry(1.1,1.18,44),gold);scene.add(circle);
   let yaw=0,pitch=.304,radius=8.72,skyView=false;
   const next=new V(),focus=new V();
+  const rides=[],materials=new Map();
+  function vehicle(index,kind){
+    let item=rides[index];
+    if(item?.kind===kind)return item;
+    if(item)scene.remove(item);
+    const g=rides[index]=new T.Group();g.kind=kind;scene.add(g);
+    const part=(key,col,x,y,z,w,h,d,rz=0,rx=0)=>{
+      const id=col+(index===6?'ghost':'');
+      if(!materials.has(id))materials.set(id,new T.MeshLambertMaterial({color:index===6?'#75ffcf':col,transparent:index===6,opacity:index===6?.4:1}));
+      const obj=new T.Mesh(geo[key],materials.get(id));obj.position.set(x,y,z);obj.rotation.set(rx,0,rz);obj.scale.set(w,h,d);g.add(obj);return obj;
+    };
+    const metal='#2b2532',blue='#31aba8',red='#c85232',gold='#ffda75';
+    const wheel=(x,z,r,w)=>{
+      part('pole',metal,x,r,z,2*r,w,2*r,PI/2);
+      part('pole','#ccbca3',x,r,z,r*1.28,w+.04,r*1.28,PI/2);
+      part('pole',metal,x,r,z,r*.65,w+.062,r*.65,PI/2);
+    };
+    if(kind===3){
+      part('round',red,0,.58,0,1.68,.72,3.24);
+      part('round','#29364a',0,1.1,-.19,1.43,.861,1.86);
+      part('round',red,0,1.548,-.19,1.48,.135,1.82);
+      part('round',metal,0,.46,1.58,1.31,.218,.12);
+      for(const i of [-1,1]){
+        for(const j of [-1,1]){
+          wheel(.8*i,.99*j,.343,.2);
+          part('box',j>0?gold:'#ff5942',.53*i,.715,1.613*j,.37,.18,.047);
+        }
+        part('box',red,.719*i,1.193,-.18,.068,.723,.118);
+        part('round',metal,.81*i,1.11,.62,.24,.157,.197);
+      }
+    }else{
+      const cycle=kind===1,w=cycle?.085:.187;
+      for(const i of [-1,1])wheel(0,i*.727,.347,w);
+      part('pole',blue,0,.58,.098,.1,1.32,.1,0,1.11);
+      part('pole',blue,0,.8,.622,.084,.913,.084,0,-.25);
+      part('pole',metal,0,.72,-.18,.077,.674,.077);
+      part('round',metal,0,.94,-.173,.322,.159,.48);
+      part('pole',metal,0,1.221,.51,.067,.735,.067,PI/2);
+      if(!cycle){
+        part('round',red,0,.774,.158,.465,.477,.653);
+        part('round',metal,0,.474,0,.431,.352,.603);
+        part('ball',gold,0,1.056,.766,.269,.269,.116);
+      }
+    }
+    return g;
+  }
+  const gate=new T.Mesh(new T.RingGeometry(3.78,4,36),new T.MeshBasicMaterial({color:'#ffda67',side:T.DoubleSide}));
+  gate.rotation.x=-PI/2;scene.add(gate);
+  const rainPoints=new T.BufferGeometry(),rainPos=new Float32Array(3*460);
+  for(let j=0;j<rainPos.length;j++)rainPos[j]=(random()-.5)*19;
+  rainPoints.setAttribute('position',new T.BufferAttribute(rainPos,3));
+  const rain=new T.Points(rainPoints,new T.PointsMaterial({color:'#cadff5',size:.043,transparent:true,opacity:.68}));
+  scene.add(rain);
+  let climate='sunset',clouds=false;
+  function weather(hour,wet){
+    climate=hour;clouds=wet;
+    const time=hour==='clock'?new Date().getHours():0;
+    const mode=hour!=='clock'?hour:time<6||time>=19?'night':time<16?'day':'sunset';
+    sky.material.color.set(mode==='night'?'#423d76':mode==='day'?'#b8efff':'#ffffff');
+    sky.material.map.offset.y=mode==='day'?-.059:0;
+    scene.fog.color.set(wet?'#8696ac':mode==='night'?'#443954':mode==='day'?'#b1c2d2':'#d88e93');
+    scene.fog.density=wet?.028:.014;
+    sun.intensity=wet?.51:mode==='night'?.17:mode==='day'?3.1:2.04;
+    rim.intensity=mode==='night'?1.21:.91;
+    rain.visible=wet;
+  }
+  weather('sunset',false);
+  function snapshot(){
+    renderer.render(scene,cam);
+    const out=document.createElement('canvas'),scale=Math.min(1,1200/Math.max(canvas.width,canvas.height));
+    out.width=canvas.width*scale;out.height=canvas.height*scale;
+    out.getContext('2d').drawImage(canvas,0,0,out.width,out.height);
+    return out.toDataURL('image/jpeg',.86);
+  }
+
   function render(people,me,now,motion,board,target){
+    if(clouds){
+      rain.position.copy(cam.position);
+      if(motion)for(let j=1;j<rainPos.length;j+=3)rainPos[j]=rainPos[j]<-9?9.5:rainPos[j]-.16;
+      rainPoints.attributes.position.needsUpdate=true;
+    }
+    for(const r of rides)if(r)r.visible=false;
+    gate.visible=!!me.gate;
+    if(me.gate)gate.position.set(me.gate.x,.146,me.gate.z);
+    if(me.ghost&&me.ride&&!board){
+      const [,x,z,yaw]=me.ghost,g=vehicle(6,me.ride);g.visible=true;g.position.set(x,.14,z);g.rotation.y=yaw;
+    }
     const pos=unpack(me.x,me.y),sin=Math.sin(yaw),cos=Math.cos(yaw);
+    inDistrict=inTown(pos.z)&&!board;
+    if(inDistrict&&!neighbourhood){
+      neighbourhood=true;buildDistrict({add,box,ball,cyl,shine,bake,plane,texture});
+    }
+    roof.visible=!inDistrict;hood.visible=inDistrict;
     const dist=radius*(cam.aspect<.7?1.08:1);
     if(board){
       cam.position.set(0,4.6,cam.aspect<.7?3.25:2.4);focus.set(0,.83,0);
@@ -353,6 +411,19 @@ export function makeWorld(canvas,context){
       cam.position.copy(focus).add(next);
       // Keep the camera above furniture and railings when looking down the ramp.
       cam.position.y=Math.max(cam.position.y,height(cam.position.z)+1.72);
+    }
+    if(inDistrict){
+      // Raise the camera above any intervening building.
+      for(const [x,z,w,h] of blocks){
+        if(z===54)continue;
+        for(let step=1;step<=14;step++){
+          const f=step/14;
+          if(Math.abs(pos.x+(cam.position.x-pos.x)*f-x)<w-.22&&Math.abs(pos.z+(cam.position.z-pos.z)*f-z)<h-.22){
+            cam.position.set(pos.x+sin*.65,Math.max(11,dist),pos.z+cos*.65);
+            focus.set(pos.x,1,pos.z);break;
+          }
+        }
+      }
     }
     cam.lookAt(focus);cam.updateMatrixWorld();sky.position.copy(cam.position);
     // Cut away only the wall when the camera is behind it and the player is in front.
@@ -383,24 +454,25 @@ export function makeWorld(canvas,context){
       circle.rotation.x=-PI/2+(z<-5&&z>-7?Math.atan(.55):0);
     }
     tags.hidden=board;
-    for(let i=0;i<sites.length;i++){
-      const s=sites[i],d=Math.hypot(s.x-pos.x,s.z-pos.z);
-      if(!board)label(placeTags[i],s.x,height(s.z)+s.y+.52,s.z,!target&&!skyView&&d>3.7&&d<15&&!behindWall(s.x,s.z,s.y+.52)?s.title:'');
+    for(let i=0;i<allSites.length;i++){
+      const s=allSites[i],d=Math.hypot(s.x-pos.x,s.z-pos.z);
+      if(!board)label(placeTags[i],s.x,height(s.z)+s.y+.52,s.z,inDistrict===inTown(s.z)&&!target&&!skyView&&d>(inDistrict?17:3.7)&&d<(inDistrict?44:15)&&!behindWall(s.x,s.z,s.y+.52)?s.title:'');
     }
     for(const m of Object.values(bodyMeshes))m.count=0;
     for(let i=0;i<6;i++){
       let a=actors[i];const p=people[i];
-      if(!p||skyView&&p===me){
+      if(!p||skyView&&p===me||!board&&inTown(unpack(p.x,p.y).z)!==inDistrict){
         if(a){a.name.hidden=true;a.shadow.visible=false;}continue;
       }
-      if(!a||a.look!==p.look){
+      if(!a||a.look!==p.look||a.key!==JSON.stringify(p.avatar)){
         if(a){scene.remove(a.shadow);a.name.remove();}
-        a=actors[i]=actor(p.look);
+        a=actors[i]=actor(p.look,p.avatar);
       }
       let {x,z}=unpack(p.x,p.y);
       if(board){const angle=(p.seat-me.seat)*PI/3;x=-Math.sin(angle)*2.4;z=Math.cos(angle)*2.4;}
-      const moving=p.walking&&motion&&!board,t=now*.009+i;
-      const y=height(z),dir=board?Math.atan2(-x,-z):p.angle??(p===me?0:Math.atan2(-x,-z));
+      const drive=inDistrict&&p.ride;
+      const moving=p.walking&&motion&&!board&&!drive,t=now*.009+i;
+      const y=height(z)+(inDistrict?.12:0),dir=board?Math.atan2(-x,-z):p.angle??(p===me?0:Math.atan2(-x,-z));
       a.yaw=a.yaw===null||!motion||board?dir:a.yaw+Math.atan2(Math.sin(dir-a.yaw),Math.cos(dir-a.yaw))*.31;
       a.body.position.set(x,y+(moving?Math.abs(Math.sin(t))*.065:0),z);a.body.rotation.y=a.yaw;
       a.shadow.visible=true;a.shadow.position.set(x,y+.036,z);a.shadow.rotation.x=z<-5&&z>-7?-PI/2+Math.atan(.55):-PI/2;
@@ -412,13 +484,37 @@ export function makeWorld(canvas,context){
       a.arms[0].rotation.x=-stride;a.arms[1].rotation.x=stride;
       a.arms[0].rotation.z=-.105;a.arms[1].rotation.z=wave?2.48+(motion?.41*Math.sin(t*1.62):0):.105;
       if(board&&p.throwEnd>now)a.arms[0].rotation.x=-1.76*Math.sin((p.throwEnd-now)*PI/415);
+      const kind=!board&&now<p.poseUntil?p.pose:'';
+      a.top.rotation.z=0;a.top.rotation.y=0;
+      if(drive){
+        const g=vehicle(i,p.ride);g.visible=true;g.position.set(x,y,z);g.rotation.y=a.yaw;
+        if(drive===3)a.body.position.y-=.6;
+        else{
+          a.body.position.y+=.155;
+          a.arms[0].rotation.x=a.arms[1].rotation.x=-1.01;
+          a.legs[0].rotation.x=-.63+(p.walking?.29*Math.sin(t):0);
+          a.legs[1].rotation.x=-.63-(p.walking?.29*Math.sin(t):0);
+          a.top.rotation.x=.17;
+        }
+      }else if(kind==='sit'){
+        a.legs[0].rotation.x=a.legs[1].rotation.x=-PI/2;a.body.position.y-=.66;a.top.rotation.x=-.13;
+      }else if(kind==='dance'||kind==='celebrate'){
+        const beat=motion?Math.sin(t*1.22):.42;
+        a.top.rotation.z=beat*.27;a.arms[0].rotation.z=-1.9+beat*.56;a.arms[1].rotation.z=1.9+beat*.56;
+        a.body.position.y+=Math.abs(beat)*.158;
+      }else if(kind==='jump'&&motion){
+        a.body.position.y+=.78*Math.sin(PI*(p.poseUntil-now)/700);a.arms[0].rotation.z=-2.5;a.arms[1].rotation.z=2.5;
+      }else if(kind==='clap'){
+        for(let j=0;j<2;j++){a.arms[j].rotation.x=-1.26;a.arms[j].rotation.z=(j?-1:1)*(.32+(motion?.22*Math.sin(t*2):.18));}
+      }else if(kind==='salute'||kind==='chai'){a.arms[1].rotation.x=-2.25;a.arms[1].rotation.z=-.31;}
+      else if(kind==='wave')a.arms[1].rotation.z=2.4+.4*Math.sin(t);
       a.body.updateMatrixWorld(true);
-      for(const [part,color,kind] of a.parts){
+      if(drive!==3)for(const [part,color,kind] of a.parts){
         const m=bodyMeshes[kind];m.setMatrixAt(m.count,part.matrixWorld);m.setColorAt(m.count++,color);
       }
       const style='person'+(p===me?' mine':'')+(p.until>now?' speech':'');
       if(a.name.className!==style)a.name.className=style;
-      if(!board)label(a.name,x,y+2.26,z,behindWall(x,z,y+2.26)?'':p.until>now?p.bubble:p.name);
+      if(!board)label(a.name,x,y+2.26*a.size,z,behindWall(x,z,y+2.26)?'':p.until>now?p.bubble:p.name);
     }
     for(const m of Object.values(bodyMeshes)){
       m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
@@ -430,6 +526,10 @@ export function makeWorld(canvas,context){
     if(skyView)return null;
     pick.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},cam);
     const v=new V(),hits=[];
+    if(inDistrict){
+      if(pick.ray.intersectPlane(surfaces[0],v))return {x:v.x,z:clamp(v.z,33,231)};
+      return null;
+    }
     for(const s of sites){
       const w=s.id==='open-wall'?2.52:1.18,d=s.id==='open-wall'?.18:1.16;
       const area=new T.Box3(new V(s.x-w,height(s.z),s.z-d),new V(s.x+w,height(s.z)+s.y+.26,s.z+d));
@@ -441,7 +541,7 @@ export function makeWorld(canvas,context){
     });
     return hits.sort((a,b)=>a.dist-b.dist)[0];
   }
-  return {render,point,get yaw(){return yaw;},get sky(){return skyView;},
+  return {render,point,weather,snapshot,readPhoto,get yaw(){return yaw;},get sky(){return skyView;},
     reset(){yaw=0;pitch=.304;radius=8.72;skyView=false;},
     skyline(){skyView=!skyView;yaw=0;},
     rotate(dx,dy){yaw-=dx*.008;pitch=clamp(pitch+dy*.005,.15,1.2);},
@@ -455,20 +555,24 @@ export function makeWorld(canvas,context){
 
 // A navigable full-roof plan on devices where hardware WebGL2 is unavailable.
 export function mapView(canvas){
-  const c=canvas.getContext('2d');let scale,sky=false;
+  const c=canvas.getContext('2d');let scale,sky=false,district=false;
   return {yaw:0,get sky(){return sky;},reset(){sky=false;},rotate(){},zoom(){},skyline(){sky=!sky;},
     resize(){canvas.width=innerWidth;canvas.height=innerHeight;scale=Math.min(innerWidth/32,innerHeight/32);},
-    point(x,y){return {x:(x-innerWidth/2)/scale,z:(y-innerHeight/2)/scale};},
+    point(x,y){return {x:(x-innerWidth/2)/scale,z:(y-innerHeight/2)/scale+(district?132:0)};},
     render(people,me,now,motion,board,target){
       c.fillStyle='#17162d';c.fillRect(0,0,innerWidth,innerHeight);
+      district=inTown(unpack(me.x,me.y).z);scale=Math.min(innerWidth,innerHeight)/(district?215:32);
       c.save();c.translate(innerWidth/2,innerHeight/2);c.scale(scale,scale);
+      if(district){c.translate(0,-132);c.fillStyle='#365343';c.fillRect(-100,32,200,200);
+        c.font='bold 4px sans-serif';c.fillStyle='white';c.textAlign='center';for(const s of places)c.fillText(s.title,s.x,s.z);}
+
       c.fillStyle='#774e47';c.fillRect(-15,-12,30,24);
       c.fillStyle='#975658';c.fillRect(-15,-12,30,5);
       c.fillStyle='#342235';for(const [x,z,w,h] of rects)c.fillRect(x-w,z-h,w*2,h*2);
       c.textAlign='center';c.font='bold .82px sans-serif';c.fillStyle='white';
       for(const s of sites)c.fillText(s.title,s.x,s.z);
       for(const a of people){
-        const {x,z}=unpack(a.x,a.y);c.fillStyle=palettes[a.look];c.beginPath();c.arc(x,z,.52,0,TAU);c.fill();
+        const {x,z}=unpack(a.x,a.y);if(inTown(z)!==district)continue;c.fillStyle=palettes[a.look];c.beginPath();c.arc(x,z,district?2.45:.52,0,TAU);c.fill();
         c.fillText(a.until>now?a.bubble:a.name,x,z-.65);
       }
       if(target){c.fillStyle='#ffcd58';c.font='2.5px sans-serif';c.fillText('◆',target.x,target.z+.75);}

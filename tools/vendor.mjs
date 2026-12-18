@@ -8,3 +8,14 @@ const source=name=>readFileSync(new URL('../node_modules/three/'+name,import.met
 const notice='/*\n'+source('LICENSE')+'\n*/\n';
 install('threeCore.js',notice+source('build/three.core.min.js'));
 install('three.js',notice+source('build/three.module.min.js').replaceAll('./three.core.min.js','./threeCore.js'));
+const pkg=(path,encoding='utf8')=>readFileSync(new URL('../node_modules/'+path,import.meta.url),encoding);
+const base='@vladmandic/face-api/';
+const license=path=>'/*\n'+pkg(path+'LICENSE')+'\n*/\n';
+install('chess.js',license('chess.js/')+pkg('chess.js/dist/esm/chess.js').split('//# sourceMappingURL')[0]);
+install('landmarks.js',license(base)+pkg(base+'dist/face-api.esm.js'));
+const models={};
+for(const name of ['tiny_face_detector','face_landmark_68_tiny']){
+  const file=base+'model/'+name+'_model';
+  models[name]=[JSON.parse(pkg(file+'-weights_manifest.json'))[0].weights,pkg(file+'.bin','base64')];
+}
+install('weights.js',license(base)+'export default '+JSON.stringify(models)+';\n');
