@@ -1,3 +1,4 @@
+import {replayInfo} from '../public/replay.js';
 import {randomUUID} from 'node:crypto';
 const day=86400000;
 export function contacts(db,fail){
@@ -43,7 +44,7 @@ export function contacts(db,fail){
     if(!link.accepted)fail(403,'Wait for an accepted request.');
     if(data.op==='write'){
       const {text,delay=0}=data;
-      if(![0,60000,day,7*day,30*day,365*day].includes(delay)||typeof text!=='string'||text.length>200||
+      if(![0,60000,day,7*day,30*day,365*day].includes(delay)||typeof text!=='string'||(text.length>200&&!replayInfo(text))||
         !text.trim()||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text))fail(400,'Write 1–200 plain characters.');
       if(sql('SELECT COUNT(*) AS n FROM mail WHERE a=? AND b=? AND opens>?').get(a,b,now).n>=12&&delay)fail(409,'Too many sealed messages.');
       sql('INSERT INTO mail VALUES(?,?,?,?,?,?)').run(randomUUID(),a,b,id,text.trim(),now+delay);

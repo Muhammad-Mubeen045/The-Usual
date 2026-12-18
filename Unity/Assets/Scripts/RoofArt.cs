@@ -9,7 +9,7 @@ namespace Usual {
         readonly Dictionary<string,Material> materials=new Dictionary<string,Material>();
         readonly List<Mesh> baked=new List<Mesh>();
         public static readonly string[] Jackets={"ef754c","56c9ae","a789e4","ecab40","5294cc","e671a7"};
-        static readonly string[] Skin={"d78b60","a35e4a","e4a975","c67b58","905844","e4b086"};
+        public static readonly string[] Skin={"d78b60","a35e4a","e4a975","c67b58","905844","e4b086"};
         public static Color Paint(string hex) {
             ColorUtility.TryParseHtmlString("#"+hex,out var color);return color;
         }
@@ -58,9 +58,9 @@ namespace Usual {
             foreach(var m in materials.Values)Object.Destroy(m);
             foreach(var m in baked)Object.Destroy(m);
         }
-        public Transform wall;
+        public Transform wall,deck,skyline;
         public void Build(Transform root) {
-            var city=Group("Lahore at dusk",root,Vector3.zero);
+            var city=skyline=Group("Lahore at dusk",root,Vector3.zero);
             var random=new System.Random(115);
             for(int side=0;side<4;side++){
                 var block=Group("Neighbourhood",city,Vector3.zero);
@@ -92,7 +92,7 @@ namespace Usual {
                 Part(city,Sphere,x,7.22f,16,.4f,.6f,.4f,"fdaa65");
             }
             Bake(city);
-            var a=Group("Deck, lounge and string lights",root,Vector3.zero);
+            var a=deck=Group("Deck, lounge and string lights",root,Vector3.zero);
             Part(a,Cube,0,-.32f,0,30,.55f,24,"231c31");
             for(int i=0;i<34;i++)
                 Part(a,Cube,0,-.06f,-11.75f+i*.5f,30,.12f,.489f,i%2==0?"795055":"725051");
@@ -192,8 +192,74 @@ namespace Usual {
             }
             Bake(a);
         }
+        public Transform BuildTown(Transform root){
+            var town=Group("Old City",root,Vector3.zero);
+            void Box(float x,float y,float z,float w,float h,float d,string col,int glow=0){
+                Part(town,Cube,x,y,-z,w,h,d,col,glow);
+            }
+            Box(0,-.28f,132,202,.5f,202,"547653");
+            foreach(int x in new[]{-83,-44,0,44,83}){
+                Box(x,.01f,132,9,.06f,199,"413d4b");
+                for(int z=35;z<229;z+=6)Box(x,.05f,z,.11f,.016f,3,"ecc371");
+            }
+            foreach(int z in new[]{96,132,166}){
+                Box(0,0,z,199,.06f,10,"423d4b");
+                for(int x=-96;x<97;x+=6)Box(x,.044f,z,3,.014f,.105f,"ffda84");
+            }
+            var rng=new System.Random(662);
+            for(int i=-10;i<=10;i++)foreach(int j in new[]{-1,1}){
+                int h=4+rng.Next(16);
+                Box(i*10,h/2f,132+j*106,10,h,9,"554257");
+                Box(j*106,h/2f,132+i*10,9,h,10,"52465a");
+                for(int k=0;k<6;k++){
+                    Box(i*10-3+k%3*3,h-1-k/3*2,132+j*101.42f,.9f,1.38f,.09f,"ffbb6a",1);
+                    Box(j*101.42f,h-1-k/3*2,132+i*10-3+k%3*3,.09f,1.38f,.9f,"ffbb6a",1);
+                }
+            }
+            string[] paint={"ce7955","479484","af5d76","7863a7","477ba5","93435b"};
+            for(int i=0;i<6;i++){
+                Vector4 block=RoofPlan.Buildings[i];float x=block.x,z=-block.y,h=i%2==0?10.4f:7.3f;
+                Box(x,h/2,z,11,h,7.9f,paint[i]);Box(x,h,z,11.4f,.31f,8.4f,"fcbd7d");
+                for(int k=-2;k<=2;k++){
+                    for(int row=0;row<(i%2==0?3:2);row++){
+                        Box(x+2.09f*k,1.68f+row*3.1f,z+3.97f,1.66f,2.17f,.14f,"472e41");
+                        Box(x+2.09f*k,1.68f+row*3.1f,z+4.05f,1.45f,1.93f,.11f,"ffc379",1);
+                        Box(x+2.09f*k,1.68f+row*3.1f,z+4.13f,.075f,2,.09f,"593346");
+                    }
+                }
+                for(int j=-8;j<=8;j++){
+                    Box(x+j*.64f,3.13f,z+4.7f,.648f,.32f,1.5f,j%2==0?"ffcb8b":paint[i]);
+                    if(j%2==0)Part(town,Sphere,x+j*.64f,2.86f,-z-5.4f,.16f,.24f,.16f,"ffcf7e",1);
+                }
+            }
+            for(int j=10;j<RoofPlan.Buildings.Length;j++){
+                var block=RoofPlan.Buildings[j];Box(block.x,4,-block.y,block.z*2-.5f,8,block.w*2-.5f,"a56853");
+                Box(block.x,8,-block.y,block.z*2,.4f,block.w*2,"daa866");
+            }
+            for(int i=-7;i<=7;i++)foreach(int z in new[]{89,125,139,173}){
+                Part(town,Cylinder,i*13+6,1.5f,-z,.35f,3,.35f,"684238");
+                Part(town,Sphere,i*13+6,3.65f,-z,2.78f,3.18f,2.84f,"35744d");
+                Box(i*13+3,1.94f,z,.105f,3.88f,.105f,"383441");
+                Box(i*13+3,3.87f,z,.52f,.76f,.52f,"ffd797",1);
+            }
+            Box(56,.025f,54,50,.11f,24,"247e88");
+            for(int i=0;i<52;i++)Box(33+rng.Next(46),.09f,43+rng.Next(21),1.45f,.01f,.11f,"70b6b7");
+            Box(-54,.014f,73,39,.06f,29,"4a854b");
+            foreach(int i in new[]{-1,1}){
+                Box(-54,.057f,73+13*i,38,.014f,.16f,"ffecc2");
+                Box(-54+19*i,.057f,73,.16f,.014f,26,"ffecc2");
+                foreach(int j in new[]{-1,1})Box(-54+3.3f*j,1.32f,73+13*i,.15f,2.64f,.15f,"fff2d5");
+                Box(-54,2.65f,73+13*i,6.7f,.14f,.15f,"fff2d5");
+            }
+            Box(-57,.55f,182,18,1.1f,6,"704254");Box(-57,3,180,17,5.6f,.25f,"3d2948");
+            for(int i=-8;i<=8;i++)Box(-57+i,3,180.18f,.22f,2+Mathf.Abs(i)*.41f,.19f,i%2==0?"fc9068":"71d7bb",1);
+            Box(0,1.9f,151,4,3.81f,2,"93553f");Box(0,2.5f,208,2,5,2,"7d4852");
+            Bake(town);return town;
+        }
         public sealed class Walker {
-            public Transform root,torso,head;
+            public Transform root,torso,head,original;
+            public string identity="";
+            public Transform[] hands=new Transform[2];
             public Transform[] arms=new Transform[2],legs=new Transform[2],cloth=new Transform[3];
             public Vector3 goal;
             public float waveUntil,throwUntil,phase;
@@ -241,7 +307,7 @@ namespace Usual {
                 Part(a.head,Cube,s*.27f,.128f,0,.057f,.157f,.46f,"271b2d");
                 a.arms[i]=Group("Shoulder",a.torso,new Vector3(s*.324f,.46f,0));
                 a.cloth[i+1]=Part(a.arms[i],Cube,0,-.18f,0,.168f,.47f,.25f,Jackets[look]);
-                Part(a.arms[i],Cube,0,-.46f,0,.155f,.17f,.19f,Skin[look]);
+                a.hands[i]=Part(a.arms[i],Cube,0,-.46f,0,.155f,.17f,.19f,Skin[look]);
                 a.legs[i]=Group("Hip",a.torso,new Vector3(s*.132f,.007f,0));
                 Part(a.legs[i],Cube,0,-.24f,0,.222f,.54f,.262f,"24243c");
                 Part(a.legs[i],Cube,0,-.531f,.042f,.25f,.16f,.37f,"fff0ca");

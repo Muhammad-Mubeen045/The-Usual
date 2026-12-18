@@ -33,7 +33,7 @@ namespace Usual {
             Application.targetFrameRate=60;
             sound=Pref("sound",true);motion=Pref("motion",true);eco=Pref("eco",false);haptics=Pref("haptics",false);
             localLook=Mathf.Clamp(PlayerPrefs.GetInt("outfit",0),0,5);
-            Quality();
+            styleCode=PlayerPrefs.GetString("style-code","");Quality();
             cam=new GameObject("Rooftop camera").AddComponent<Camera>();
             cam.gameObject.tag="MainCamera";cam.gameObject.AddComponent<AudioListener>();
             cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=RoofArt.Paint("211e43");
@@ -81,7 +81,7 @@ namespace Usual {
                 var pos=new Vector3(-Mathf.Sin(theta)*2.48f,.09f,-Mathf.Cos(theta)*2.42f);
                 p.goal=pos;p.root.localPosition=pos;p.root.forward=-new Vector3(pos.x,0,pos.z);
                 if(i==0)p.root.forward=Vector3.back;
-                p.Dress(art,i==0?localLook:i);
+                p.Dress(art,i==0?localLook:i);ApplyFace(p,i==0?Style.Parse(styleCode):null,i);
             }
         }
         void Apply(Room next){
@@ -94,14 +94,19 @@ namespace Usual {
             bool joined=room==null;
             bool reposition=joined||next.players.Length!=room.players.Length;
             if(joined){StopKites();local=null;table=null;path.Clear();atTable=false;}
-            room=next;seat=mine;
+            var before=room;room=next;seat=mine;
             for(int i=0;i<6;i++){
                 var p=people[i];p.root.gameObject.SetActive(i<Count);
                 if(i>=Count)continue;
                 var other=room.players[i];
                 p.Dress(art,other.look);
                 var pos=Position(other.x,other.y);
-                if(reposition)p.root.localPosition=pos;
+                bool trip=reposition||before.players[i].lastTrip!=other.lastTrip;
+                if(trip){
+                    p.root.localPosition=pos;
+                    if(i==seat){path.Clear();ResetCamera();if(panel=="City")panel="";}
+                }
+                ApplyFace(p,i==seat?Style.Parse(styleCode):other.avatar,i);
                 if(i!=seat)p.goal=pos;
                 if(!reposition&&waves[i]!=other.wave)p.waveUntil=Time.time+1.6f;
                 waves[i]=other.wave;
@@ -194,7 +199,9 @@ namespace Usual {
                     people[who].throwUntil=Time.time+.38f;
                 }
             }
+            PollPortrait();ShowDistrict();
             var player=people[seat].root;
+            float walkingSpeed=InTown?6.4f:3.9f;
             var axis=Vector3.zero;
             if(panel==""&&!atTable){
                 axis=new Vector3(joystick.x,0,-joystick.y);
@@ -207,14 +214,14 @@ namespace Usual {
                 }else if(path.Count>0){
                     var delta=path.Peek()-player.localPosition;delta.y=0;
                     if(delta.magnitude<.015f)path.Pop();
-                    axis=Vector3.ClampMagnitude(delta/Mathf.Max(.001f,Time.deltaTime*3.9f),1);
+                    axis=Vector3.ClampMagnitude(delta/Mathf.Max(.001f,Time.deltaTime*walkingSpeed),1);
                 }
             }else joystick=Vector2.zero;
             for(int i=0;i<Count;i++){
                 var p=people[i];var pos=p.root.localPosition;
                 var next=pos;
                 if(i==seat){
-                    next=RoofPlan.Limit(pos+Vector3.ClampMagnitude(axis,1)*Mathf.Min(Time.deltaTime,.12f)*3.9f);
+                    next=RoofPlan.Limit(pos+Vector3.ClampMagnitude(axis,1)*Mathf.Min(Time.deltaTime,.12f)*walkingSpeed);
                 }else if(room!=null){
                     next=Vector3.MoveTowards(pos,p.goal,Time.deltaTime*5.1f);
                     next.y=RoofPlan.Limit(next).y;

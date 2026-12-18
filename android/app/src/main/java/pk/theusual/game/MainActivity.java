@@ -40,8 +40,8 @@ public final class MainActivity extends Activity {
     private WebResourceResponse assets(Uri uri) {
         String path=uri.getPath();
         if ("/".equals(path)) path="/index.html";
-        if (path==null || !path.matches("/[A-Za-z0-9_-]+[.](html|js|css|svg|webp)")) return forbidden();
-        String type=path.endsWith(".html")?"text/html":path.endsWith(".css")?"text/css":
+        if (path==null || !path.matches("/[A-Za-z0-9_-]+[.](html|js|css|svg|webp|wav)")) return forbidden();
+        String type=path.endsWith(".wav")?"audio/wav":path.endsWith(".html")?"text/html":path.endsWith(".css")?"text/css":
             path.endsWith(".js")?"text/javascript":path.endsWith(".svg")?"image/svg+xml":"image/webp";
         Map<String,String> headers=new HashMap<>();
         headers.put("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'");

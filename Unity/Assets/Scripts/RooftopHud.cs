@@ -62,6 +62,7 @@ namespace Usual {
         void Roof(){
             var e=Event.current;
             for(int i=0;i<Count;i++){
+                if(!people[i].root.gameObject.activeSelf)continue;
                 Vector3 screen=cam.WorldToScreenPoint(people[i].root.position+Vector3.up*2.15f);
                 if(screen.z<0)continue;
                 string name=i==seat?"YOU":Name(i);
@@ -71,7 +72,7 @@ namespace Usual {
             }
             if(Button(new Rect(10,14,169,47),room==null?"My roof  /  "+Count:"Private roof  /  "+Count))panel="Friends";
             if(Button(new Rect(302,14,100,47),"Settings"))panel="Settings";
-            if(Button(new Rect(193,14,95,47),kitePosition.HasValue?"Run":"Map"))panel=kitePosition.HasValue?"Kite Run":"Explore";
+            if(Button(new Rect(193,14,95,47),kitePosition.HasValue?"Run":"Map"))panel=kitePosition.HasValue?"Kite Run":InTown?"City":"Explore";
             if(Button(new Rect(302,73,100,40),"Recenter"))ResetCamera();
             if(kitePosition.HasValue)KiteHud();else{
             Label(new Rect(50,73,312,24),"L A H O R E    /    D U S K",11,Gold,true);
@@ -209,7 +210,11 @@ namespace Usual {
                         if(Action(room==null?"Solo time trial":"Start for everyone",true))Launch();
                     }else Text("The host starts the race.");
                     break;
+                case "City":
+                    for(int i=0;i<stopIds.Length;i++)if(Action(stopNames[i],i==9))Travel(i);
+                    break;
                 case "Explore":
+                    if(Action("Explore the neighbourhood",true))panel="City";
                     if((table==null||room==null)&&Action("Kite Run",true))panel="Kite Run";
                     Text("Drag to rotate. Pinch or scroll to zoom. Choose a place to walk there.",70);
                     for(int i=0;i<RoofPlan.Stops.Length;i++){
@@ -218,7 +223,7 @@ namespace Usual {
                             panel="";ResetCamera();Go(RoofPlan.Stops[i]);
                         }
                     }
-                    Text("Bluff is playable in Unity. The other tables are landmarks in this build.",90);
+                    Text("The other tables are landmarks in this build.",50);
                     break;
                 case "Friends":
                     if(user==""){
@@ -291,9 +296,14 @@ namespace Usual {
                     Text("Send this message to the server operator? It can be held for review for up to 30 days.",105);
                     if(Action("Report message")){Post("report",new Request{id=code});panel="Chat";}break;
                 case "Outfit":
-                    Text("Choose your jacket colour.");
+                    if(Action("Create from a gallery photo",true))PickPhoto();
+                    Text("On Android the photo suggests skin, hair and beard colours locally. Or enter a 15-digit code from the playtest Avatar screen.",93);
+                    styleCode=Field(styleCode,15);
+                    if(Action("Apply character code"))SavePortrait();
+                    if(Action("Remove portrait")){styleCode="";SavePortrait();}
+                    Text("Choose your jacket colour.",30);
                     for(int i=0;i<6;i++){
-                        var r=new Rect(37+(i%3)*118,y+(i/3)*117,102,100);
+                        var r=new Rect(37+(i%3)*118,y+(i/3)*99,102,88);
                         Box(r,RoofArt.Jackets[i]);
                         if(localLook==i)Label(r,"ON",17,Ink,true);
                         if(GUI.Button(r,GUIContent.none,GUIStyle.none)){
@@ -314,7 +324,7 @@ namespace Usual {
                     if(Action("How to play"))panel="Rules";
                     break;
                 case "Privacy":
-                    Text("Practice saves outfit and settings locally. Online play sends your nickname, chat, outfit, moves and rooftop position to the server. The server keeps the last 30 room messages in memory. No microphone, GPS or gallery access in this Unity scene.",187);
+                    Text("Chosen photos stay on device. This client stores a style code and preferences locally. Online play sends nickname, chat, outfit colour, moves and game position. The server keeps 30 room messages in memory. No microphone or GPS.",187);
                     Text("Your session stays in memory in Unity. The server keeps its hash for up to seven days. Reports can stay 30 days. To delete an account, leave the room, open Friends and choose Delete account.",165);
                     if(Action("Reset local preferences")){PlayerPrefs.DeleteAll();Note("Preferences cleared for the next launch.");}
                     break;

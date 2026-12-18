@@ -1,3 +1,4 @@
+import './score.mjs';
 // Only ship the renderer and its license. Resolve dependencies at build time, never from a CDN.
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 function install(name,data){

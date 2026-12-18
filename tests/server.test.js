@@ -97,6 +97,7 @@ test('private room integration and negative authorization checks',async t=>{
   assert.equal(await state(b),null);
   await hit(b,'join',{code:(await state(a)).code},404);
   await hit(users[2],'block',{name:a.name});
+  await mail(users[2],'ask',a.name,{},404);
   await hit(users[2],'join',{code:(await state(a)).code},404);
   const stale={cookie:a.cookie};
   await hit(a,'logout',{});

@@ -61,3 +61,13 @@ test('Dominoes hides opponents and the draw pile',()=>{
   assert.throws(()=>take(g,'a',{seq:0,tile:-1}));
   take(g,'a',{seq:0,tile:0});assert.equal(g.line.length,1);
 });
+import {replayInfo,encodeReplay,interpolate} from '../public/replay.js';
+test('compact challenge replays reject long or out-of-city records and interpolate',()=>{
+  const text=encodeReplay({time:50000,frames:[[0,52,190,0],[500,56,184,1]]},2);
+  const r=replayInfo(text);
+  assert.equal(replayInfo(encodeReplay({time:50000.2,frames:[[0,52,190,0]]},1)).time,50000);
+  assert.equal(r.ride,2);assert.equal(r.time,50000);
+  assert.deepEqual(interpolate(r,250).slice(1,3),[54,187]);assert.equal(interpolate(r,50001),null);
+  assert.equal(replayInfo(text+'1234'),null);
+  assert.equal(replayInfo(text.replace(':50000:',':50000:ffff').slice(0,-4)),null);
+});

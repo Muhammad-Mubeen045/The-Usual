@@ -1,21 +1,33 @@
-# The Usual 0.2 feature audit
+# The Usual 0.3 • What you can actually play
 
-| Capability | Android WebView and browser | Unity C# project | Remaining work |
-| --- | --- | --- | --- |
-| Rooftop | 30 × 24 m, camera orbit, tilt, zoom and reset, tappable map, terrace lookout | Same floor dimensions, orbit, tilt, zoom, reset and destination list | Measure frame pacing, input lag, memory and battery on budget Android hardware. Check for camera clipping. |
-| Social play | Private rooms for two to six, walking, waves, chat bubbles, blocking, reporting | Private rooms, polling, walking, waves, chat and moderation controls | Persistent friends, presence outside a room, offline messages and operator review tools |
-| Kite Run | Solo time trial and private race | Both modes implemented | Play across different devices. Measure any advantage from low latency. |
-| Bluff | Bots, private table, hidden hands, flick to play | Bots and private tables | Tune gestures on small screens and finish reconnect tests on physical phones |
-| Local collection | Thulla, High Cut, Night Shift, carrom, Photo Challenger, Edge Shot, table tennis and Truth or Dare open separate local screens | Props for the other stations | Add separate authoritative rules and native gameplay for each. Ludo and chess have no implementation yet. |
-| Identity | Six stylized looks, local pixel portrait, saved gallery photo on the wall | Six looks, decorative wall | A selfie does not generate a rigged avatar. Shared images need consent, access controls, reporting and deletion. |
-| Account and release | Local server sign-in and recovery, signed test APK | Sign-in screens and client, Editor verification pending | Hosted HTTPS service, backup restore, account recovery review, device testing and signed Play distribution |
+The Android playtest and the web client share one game. The Unity folder contains a separate, earlier native prototype. Both can talk to the local server. Use two copies of the web client or Android playtest for the full social feature set.
 
-## First ten minutes
+| Activity | Android playtest and browser | Unity project |
+| --- | --- | --- |
+| Explore | 30 × 24 m rooftop, elevated terrace, a separate 200 × 200 m district with 12 marked destinations, navigation, orbit, zoom and weather | Rooftop, terrace, district and landmark travel |
+| Character | One-face landmark detection, approximate colour and shape matching, 15 editable properties and a separate jacket colour. Optional appearance sharing | Simpler Android colour suggestions and a 15-digit code. Displays shared looks. The local style stays on the Unity device |
+| Rooms | Two to six players, text and bubbles, poses, optional high five near a friend, host controls, reporting and blocking | Basic rooms, walking, waves, chat and moderation |
+| Friends | Requests and acceptance, presence for connected web clients, invites, mail, time capsules and ghost challenges. Check with Refresh | No inbox |
+| Bluff and Kite Run | Solo practice and private rooms for two to six | Solo practice and private rooms |
+| Chess, Ludo and dominoes | Live private boards and pass-and-play. Chess needs two players. Ludo and dominoes support two to four | No native boards |
+| Local collection | Thulla, High Cut, Night Shift, Pass Bluff, carrom, Photo Challenger, Edge Shot, table tennis, Truth or Dare and gallery wall | No additional playable tables |
+| Sports | Short solo cricket, penalty kicks, hoops, badminton, fishing and pocket pool activities. Local records | No sports activities |
+| Street circuit | Bicycle, motorbike and city car, 11 gates, best run per vehicle and optional replay sharing. Replays use sampled game coordinates and client times | No driving challenge |
+| Personal spaces | Apartment with movable furniture, camera album, cinema slideshow, saved time capsules and weather. These are local to this device and game origin | No editor or album |
+| Release readiness | Signed test APK. Backend requires a running server. No public service | Needs an Editor build and device run |
 
-1. Walk around the central table. Rotate 180 degrees and move forward. Confirm the player follows the camera. Pinch and use reset.
-2. Select Sky terrace. Confirm the route goes around the central table and up the ramp. In the WebView build, tap Watch the sky and drag across the skyline.
-3. Choose Photo wall, frame a disposable picture and return to the roof. Confirm the crop appears. Check that a second device cannot see it.
-4. Start Kite Run. Catch five kites, retry and compare times. Check whether the first direction cue is understandable without help.
-5. Connect two devices to the same development server. Start a race, compare points after each catch, then play a hand of Bluff. Close and reopen one client to test rejoining.
+## A ten-minute playtest
 
-The strongest reason to expand the world further would be a pair of players asking for a rematch or inventing a route to beat each other. If they spend the session looking for the next landmark, fix orientation first.
+1. **Minutes 0–2.** Launch offline. Make a character in Avatar, rotate, change one feature and tap Wear this look. Relaunch. Check that the style persists and sharing is off on a fresh profile. Try a landscape photo with no face and recover using manual editing.
+2. **Minutes 2–4.** Visit Market Square. Use the phone camera, open My home and move a piece of furniture. Save, leave and reopen. Check the newest picture and saved layout. Change weather. Check that a second phone cannot see your local pictures.
+3. **Minutes 4–6.** Choose City → Time trial. Open Race, choose a vehicle and start. Follow all eleven gates. Repeat and look for your best run. Try turning around at a missed gate. Watch for poor camera angles and stalls.
+4. **Minutes 6–8.** With two clients on the same server, add a friend by exact nickname. Send a one-minute note. Verify the recipient sees a sealed entry on refresh. Open a private roof, try a high five nearby and play the first two moves of chess. Refresh the thread after one minute.
+5. **Minutes 8–10.** Race in connected play, send the ghost through Friends & mail and sign out. Ask the second player to try it alone. Leave them alone with the controls for the last minute.
+
+## A reason to return
+
+Try five pairs of friends on the same server. Give one player in each pair a saved drive and show only how to send it. Count how many recipients start a replay unaided, how many finish and how many send back their own attempt without prompting. If fewer than three pairs exchange a return challenge, observe whether they missed the invitation, lost the route or simply preferred another activity. Fix that problem before expanding the streets.
+
+## Known limits
+
+A stylized preset cannot reproduce a face exactly. Lighting, head angle, hair coverage and glasses affect suggestions. The game does not use identity matching. Album and gallery pictures never become public uploads. There is no voice, GPS, public matchmaking, competitive rating or paid economy. Solo sports are compact touch activities. The high five uses paired poses without precise hand contact. Driving replays are approximate and unranked. Phone memory, performance, Android picker behaviour, audio output, recovery after backgrounding and cross-device play require hardware tests. See [release checks](RELEASE.md) and [privacy and security](../SECURITY.md).

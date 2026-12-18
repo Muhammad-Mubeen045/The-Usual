@@ -17,17 +17,30 @@ namespace Usual {
             new Vector3(0,0,-2.5f),new Vector3(-8,0,-.2f),new Vector3(8,0,-.4f),
             new Vector3(-7.1f,0,-6.4f),new Vector3(9,0,-7.4f),new Vector3(0,0,9.7f)
         };
+        public static readonly Vector4[] Buildings={
+            new Vector4(-19,-115,5.94f,4.46f),new Vector4(-6,-115,5.94f,4.46f),
+            new Vector4(7,-115,5.94f,4.46f),new Vector4(20,-115,5.94f,4.46f),
+            new Vector4(31,-144,5.94f,4.46f),new Vector4(-32,-145,5.94f,4.46f),
+            new Vector4(56,-54,25,12),new Vector4(-57,-182,9,3),new Vector4(0,-208,1,1),new Vector4(0,-151,2,1),
+            new Vector4(38,-114,6,5),new Vector4(-57,-114,8,5),new Vector4(-74,-142,6,6),new Vector4(-25,-193,5,5),new Vector4(-76,-196,6,6),
+            new Vector4(-38,-114,6,5),new Vector4(57,-114,8,5),new Vector4(74,-142,6,6),new Vector4(25,-193,5,5),new Vector4(76,-196,6,6)
+        };
         public static float Floor(float z)=>Mathf.Clamp((z-5)*.55f,0,1.1f);
         public static Vector3 Limit(Vector3 v){
+            bool town=v.z< -22;
+            if(town){
+                v.x=Mathf.Clamp(v.x,-99,99);v.z=Mathf.Clamp(v.z,-231,-33);
+            }else{
             v.y=0;v.x=Mathf.Clamp(v.x,-14.5f,14.5f);v.z=Mathf.Clamp(v.z,-11.5f,11.5f);
             if(v.sqrMagnitude<1.83f*1.83f)v=v.sqrMagnitude<.00001f?Vector3.back*1.83f:v.normalized*1.83f;
-            for(int pass=0;pass<2;pass++)foreach(var r in Obstacles){
+            }
+            for(int pass=0;pass<2;pass++)foreach(var r in town?Buildings:Obstacles){
                 float dx=v.x-r.x,dz=v.z-r.y;
                 float ax=r.z-Mathf.Abs(dx),az=r.w-Mathf.Abs(dz);
                 if(ax<=0||az<=0)continue;
                 if(ax<az)v.x=r.x+Mathf.Sign(dx)*r.z;else v.z=r.y+Mathf.Sign(dz)*r.w;
             }
-            v.y=Floor(v.z)+.012f+.078f*Mathf.Clamp01((3-v.magnitude)*6);
+            v.y=town?.072f:Floor(v.z)+.012f+.078f*Mathf.Clamp01((3-v.magnitude)*6);
             return v;
         }
         static bool Clear(Vector3 a,Vector3 b){
@@ -35,21 +48,23 @@ namespace Usual {
             for(int i=1;i<n;i++){
                 var v=Vector3.Lerp(a,b,(float)i/n);
                 if(v.x*v.x+v.z*v.z<1.829f*1.829f)return false;
-                foreach(var r in Obstacles)
+                foreach(var r in a.z< -22?Buildings:Obstacles)
                     if(Mathf.Abs(v.x-r.x)<r.z-.001f&&Mathf.Abs(v.z-r.y)<r.w-.001f)return false;
             }
             return true;
         }
         static List<Vector3> nodes;
         static float[,] cost;
-        static void BuildPaths(){
+        static bool inCity;
+        static void BuildPaths(bool city){
+            inCity=city;
             nodes=new List<Vector3>();
-            foreach(var r in Obstacles)for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2){
+            foreach(var r in city?Buildings:Obstacles)for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2){
                 var pt=new Vector3(r.x+x*(r.z+.09f),0,r.y+z*(r.w+.09f));
                 var floor=Limit(pt);
                 if(Mathf.Abs(pt.x-floor.x)+Mathf.Abs(pt.z-floor.z)<.001f)nodes.Add(floor);
             }
-            for(int i=0;i<12;i++)nodes.Add(Quaternion.Euler(0,i*30,0)*Vector3.forward*2);
+            if(!city)for(int i=0;i<12;i++)nodes.Add(Quaternion.Euler(0,i*30,0)*Vector3.forward*2);
             cost=new float[nodes.Count,nodes.Count];
             for(int i=0;i<nodes.Count;i++)for(int j=0;j<i;j++)
                 cost[i,j]=cost[j,i]=Clear(nodes[i],nodes[j])?Vector3.Distance(nodes[i],nodes[j]):float.PositiveInfinity;
@@ -57,7 +72,7 @@ namespace Usual {
         public static void Route(Vector3 a,Vector3 b,Stack<Vector3> path){
             path.Clear();b=Limit(b);
             if(Clear(a,b)){path.Push(b);return;}
-            if(nodes==null)BuildPaths();
+            if(nodes==null||inCity!=(a.z< -22))BuildPaths(a.z< -22);
             int n=nodes.Count;
             var prev=new int[n+1];var dist=new float[n+1];var used=new bool[n+1];
             for(int i=0;i<=n;i++){
@@ -125,6 +140,13 @@ namespace Usual {
             tracking=false;
             if(dragged||(point-press).magnitude>5)return;
             var ray=cam.ScreenPointToRay(new Vector3(offsetX+point.x*scale,Screen.height-offsetY-point.y*scale));
+            if(InTown){
+                if(new Plane(Vector3.up,0).Raycast(ray,out float length)){
+                    var spot=ray.GetPoint(length);
+                    if(Mathf.Abs(spot.x)<=100&&spot.z>=-232&&spot.z<=-32)Go(spot);
+                }
+                return;
+            }
             var top=new Plane(Vector3.up,Vector3.up*.968f);
             if(top.Raycast(ray,out float hit)&&Vector3.Distance(ray.GetPoint(hit),Vector3.up*.968f)<1.51f)StartTable();
             else if(RoofPlan.Ground(ray) is Vector3 floor)Go(floor);
@@ -150,7 +172,7 @@ namespace Usual {
                 float dz=player.position.z-eye.z;
                 float t=Mathf.Abs(dz)<.0001f?-1:(-5-eye.z)/dz;
                 var cross=Vector3.Lerp(eye,player.position+Vector3.up*.82f,t);
-                art.wall.gameObject.SetActive(atTable||t<0||t>1||Mathf.Abs(cross.x-9)>2.94f||cross.y>3.86f);
+                art.wall.gameObject.SetActive((!InTown||atTable)&&(atTable||t<0||t>1||Mathf.Abs(cross.x-9)>2.94f||cross.y>3.86f));
             }
         }
         void OnApplicationFocus(bool active){

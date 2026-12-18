@@ -1,4 +1,5 @@
-export function contactPanel({api,show,el,row,p,button,tell,state,sheet}){
+import {replayInfo,encodeReplay} from './replay.js';
+export function contactPanel({api,show,el,row,p,button,tell,state,sheet,challenge}){
   let load=0;
   const run=async(op,name,extra={})=>{
     try{return await api('contacts',{op,name,...extra});}catch(e){tell(e.message);return null;}
@@ -26,7 +27,9 @@ export function contactPanel({api,show,el,row,p,button,tell,state,sheet}){
     const msgs=el('div','','mail');
     for(const m of data.items){
       const card=el('div','','message');
-      card.append(el('small',m.mine?'You':name),p(m.text??'Sealed until '+new Date(m.opens).toLocaleString()));
+      const replay=replayInfo(m.text);
+      card.append(el('small',m.mine?'You':name),p(replay?'Street circuit · '+(replay.time/1000).toFixed(1)+' s':m.text??'Sealed until '+new Date(m.opens).toLocaleString()));
+      if(replay)card.append(button('Race this replay',()=>challenge(replay),'gold'));
       if(!m.mine&&m.text)card.append(button('Report',async()=>{if(await run('report',name,{message:m.id}))tell('Report received.');}));
       msgs.append(card);
     }
@@ -40,6 +43,12 @@ export function contactPanel({api,show,el,row,p,button,tell,state,sheet}){
       const code=state().room?.code;
       if(code&&await run('write',name,{text:'Meet me on the roof · '+code}))thread(name);
     }));
+    for(let ride=1;ride<=3;ride++){
+      let shared;try{shared=encodeReplay(JSON.parse(localStorage.getItem('theusual-drive-'+ride)),ride);}catch{}
+      if(shared)items.push(button('Send '+['','bike','motorbike','car'][ride]+' ghost · game route and time',async()=>{
+        if(await run('write',name,{text:shared}))thread(name);
+      }));
+    }
     const confirm=op=>show(op==='block'?'Block player?':'Remove friend?','confirm',
       p('This erases your shared mail and sealed notes.'+(op==='block'?' You will also leave your room.':'')),
       button('Confirm',async()=>{if(await run(op,name)){if(op==='block')sheet.close();else list();}},'danger'),button('Cancel',()=>thread(name)));

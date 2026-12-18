@@ -1,14 +1,16 @@
 # The Usual
 
-A private rooftop in Lahore for short games with up to six friends. Version 0.2 adds a 30 × 24 metre deck, orbit camera, upper terrace and Kite Run in both clients. This repository is a development build. No public service or Play Store release is running.
+A private Lahore rooftop and neighbourhood for short games with friends. The 0.3 Android playtest adds a selfie-based 3D character editor, a 200 × 200 metre district, a furnished apartment, three vehicles, asynchronous driving challenges and a set of sports and tabletop games. There is no hosted public service or store listing.
 
-## Try the 3D playtest
+## Try version 0.3 on Android
 
-On the phone, open **The Usual 3D**. Practice runs offline. Drag the sky to orbit, pinch to zoom, or tap the compass beside Map to reset. Use the left pad to walk, tap open ground, or tap Map and pick a destination. The gold dot is you. The action button changes near each station. Open the photo wall from the front to frame a local picture. Other players cannot see it.
+1. Install **The_Usual_0.3.apk** on Android 9 or newer. The distributed playtest is signed to update the 0.2 package. A build signed with another key cannot update it. Keep local photos you care about elsewhere before removing an app.
+2. Open **Avatar → Create from selfie**. Pick one well-lit front-facing portrait in JPEG, PNG or WebP format under 10 MB. Drag the preview to rotate it. Adjust the haircut, jaw, clothing and accessories, then tap **Wear this look**. The app processes the picture on this device. Friends see your detailed style only if you enable the sharing checkbox. Manual creation works without a picture.
+3. Select **City → Visit Market Square** or tap a numbered destination. Tap a street to walk, steer with the pad, drag to orbit and pinch to zoom. Select **Motor club → Drive** and choose a vehicle. Use **City → Time trial → Race** for the eleven-gate course. Fast travel puts you back on foot. Choose a vehicle at the start if needed.
+4. Tap the phone icon for poses, a virtual camera, your home, weather, timed notes, sports and records. Enable **Settings → Music · Market lights** with sound on to hear the instrumental. Use Battery saver on a slower device.
+5. Open **Games** for local, pass-and-play or private tables. Practice needs no sign-in. For a real friend on a second phone see the local server steps below. Practice and the connected game have separate storage. Enter the 15-digit code shown under Avatar and tap **Preview code → Wear this look** to transfer your character. Choose your jacket colour separately.
 
-Open **Games → Kite Run** to race for five kites. Follow the arrow and get within 1.25 m of the gold kite. Solo time continues through menus. In private rooms the host starts the race. The server awards one point per kite across the group. Most points wins and equal scores tie. Finishing or ending a race frees the roof for Bluff. Unity uses **Map → Kite Run**.
-
-The phone build uses Android WebView with local assets. If WebGL 2 is unavailable it shows a labelled map with controls. Check the phone’s WebView version and hardware support. The Unity project has its own renderer. See the [feature audit](docs/PLAYTEST.md).
+The installable APK uses Android WebView with local assets. If WebGL 2 is unavailable it shows a labelled map with controls. The Unity project has a separate renderer and a smaller feature set. See the [feature audit and phone test](docs/PLAYTEST.md).
 
 ## Start here in Unity Hub
 
@@ -27,7 +29,7 @@ Use a unique test passphrase. The Unity player keeps the session in memory. Keep
 
 ## Try two devices locally
 
-Install [Node.js 24 LTS](https://nodejs.org/) with a recent patch. In the repository root, beside package.json, run the server. The local server needs no paid account. Run npm ci first to install the version-locked Three.js renderer.
+Install [Node.js 24 LTS](https://nodejs.org/) with a recent patch. In the repository root, beside package.json, run the server. The local server needs no paid account. Run npm ci first to install the locked renderer, face models and chess rules and generate music.
 
 ```sh
 npm ci
@@ -48,13 +50,13 @@ The loopback server limits access to your computer and USB forwarded devices. Ty
 
 | Folder | Status |
 | --- | --- |
-| Unity | Main C# client. Procedural 3D scene, six outfits, movement, guest Bluff and Kite Run, account and private table screens, chat, settings and room polling. Needs a real Editor and phone run. |
-| server | Single Node process. SQLite accounts and sessions, private rooms, text chat, reconnect grace, moderation and server-owned deals. |
-| public | Browser playtest. WebGL 2 rooftop, real-time Kite Run and Bluff using server-sent events and JSON actions, plus the local game collection. |
+| Unity | C# development client. Rooftop and district, photo picker, appearance code, movement, guest Bluff and Kite Run, account and private table screens, chat, settings and room polling. Needs a real Editor and phone run. |
+| server | Single Node process. SQLite accounts, sessions, contacts and mail, private rooms, text chat, reconnect grace, moderation and server-owned deals. |
+| public | Browser playtest. WebGL 2 city and rooftop, shared presence, friend inbox, timed delivery, five networked games and the local activity collection. |
 | android | Separate Java WebView playtest for the browser version. Its APK is independent of the Unity build. |
 | tests | Security and rules checks for the server, two browser sessions and standalone C# rules tests. |
 
-The browser and Java playtest include local Thulla, Bluff, High Cut, Night Shift, carrom, Photo Challenger, Edge Shot, table tennis and Truth or Dare. The Unity scene implements Bluff and Kite Run. The photo editor and selfie portraits are local browser features. Additional games and shared photo storage have not shipped.
+When connected, open **Friends → Friends & mail** to request a friend by nickname. They can accept and send private messages. Use Refresh to check for new mail. Finish a circuit in the connected game, open the friend’s thread and select **Send … ghost**. They can then tap **Race this replay** even after you leave. Both players need the same running server. No voice chat is included.
 
 ## Checks
 
@@ -72,6 +74,6 @@ The last command requires .NET 8. For an existing Chromium executable set CHROME
 
 ## Alternative Android practice build
 
-On Linux with JDK 17+, Android SDK platform 36, build tools 36.0.0, Python 3, OpenSSL and zip, set ANDROID_HOME, install Node 24, run npm ci, then run `bash tools/build-playtest.sh`. The result is **build/test/The_Usual_Rooftop_3D.apk**. Local test signing material lives under private/. Never publish those keys. The 0.2 test APK uses pk.theusual.game.explore.playtest and installs alongside 0.1 with a fresh local profile. Preserve the old app to keep its saved data. Future updates to this ID require the same private signing key.
+On Linux with JDK 17+, Android SDK platform 36, build tools 36.0.0, Python 3, OpenSSL and zip, set ANDROID_HOME, install Node 24, run npm ci, then run `bash tools/build-playtest.sh`. The result is **build/test/The_Usual_0.3.apk**. Local test signing material lives under private/. Never publish those keys. The 0.2 and 0.3 test APKs use pk.theusual.game.explore.playtest and install alongside 0.1 with a fresh local profile. Preserve the old app to keep its saved data. Future updates to this ID require the same private signing key.
 
 Read [security and privacy](SECURITY.md) before using a hosted server. No real credentials, signing keys or hosted database belong in this repository.

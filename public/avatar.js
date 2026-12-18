@@ -186,10 +186,19 @@ export function studio({el,p,row,button,show,sheet,prefs,submit,tell,reset}){
       const l=el('label',label),field=el(fields[prop]?'select':'input');
       if(fields[prop])fields[prop].forEach((s,i)=>field.add(new Option(s,i)));
       else{field.type='range';field.min=0;field.max=limits[prop];}
-      field.value=draft[prop];field.oninput=()=>{draft[prop]=Number(field.value);refresh();};l.append(field);grid.append(l);
+      field.value=draft[prop];field.oninput=()=>{draft[prop]=Number(field.value);controls.querySelector('.codeLook').textContent='Appearance code · '+Object.keys(limits).map(k=>draft[k]).join('');refresh();};l.append(field);grid.append(l);
     }
-    controls.append(grid);refresh();
+    controls.append(grid,el('small','Appearance code · '+Object.keys(limits).map(k=>draft[k]).join(''),'codeLook'));refresh();
   }
+  const code=el('input');code.inputMode='numeric';code.maxLength=15;code.placeholder='15-digit appearance code';
+  const apply=button('Preview code',()=>{
+    const value=code.value.trim();
+    const a=Object.fromEntries(Object.keys(limits).map((key,i)=>[key,Number(value[i])]));
+    if(!/^[0-9]{15}$/.test(value)||!valid(a))return tell('Check the 15 digits and try again.');
+    if(choose.disabled)return;
+    draft=a;angle=0;rebuild();sheet.scrollTop=0;
+    status.textContent='Code loaded. Pick a jacket colour and tap Wear this look.';
+  });
   upload.onchange=async()=>{
     const f=upload.files[0];upload.value='';if(!f)return;
     const id=++serial;
@@ -206,11 +215,13 @@ export function studio({el,p,row,button,show,sheet,prefs,submit,tell,reset}){
   buttons.append(choose,ok);
   const front=el('div','','front');front.append(canvas,buttons);
   sheet.classList.add('studio');
-  show('My character','style',front,upload,status,consent,controls,button('Remove saved character',async()=>{await reset();sheet.close();},'danger'));
-  sheet.addEventListener('close',()=>{
+  show('My character','style',front,upload,status,consent,controls,p('Transfer between practice, a connected profile and Unity. The code contains your style choices except jacket colour.'),code,apply,button('Remove saved character',async()=>{await reset();sheet.close();},'danger'));
+  function dispose(){
+    sheet.removeEventListener('close',dispose);sheet.removeEventListener('replace',dispose);
     live=false;sheet.classList.remove('studio');clean();mat?.dispose();
     for(const g of Object.values(geometry||{}))g.dispose();
     renderer?.dispose();renderer?.forceContextLoss();
-  },{once:true});
+  }
+  sheet.addEventListener('close',dispose);sheet.addEventListener('replace',dispose);
   rebuild();
 }

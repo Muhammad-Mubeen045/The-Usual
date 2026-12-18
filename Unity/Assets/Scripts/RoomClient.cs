@@ -8,12 +8,12 @@ using UnityEngine;
 
 namespace Usual {
     [Serializable] public class Request {
-        public string name,password,code,action,round,text,id;
+        public string name,password,code,action,round,text,id,stop;
         public int seq,card,x,y,look;
     }
     [Serializable] public class Player {
         public string name;
-        public float x,y; public int seat,look;
+        public float x,y; public int seat,look,lastTrip; public Style avatar;
         public long wave;
     }
     [Serializable] public class Message {public string id,name,text;}

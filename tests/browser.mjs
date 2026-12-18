@@ -27,12 +27,31 @@ async function player(name){
 }
 try{
   const a=await player('alpha'),b=await player('beta');
+  const tap=(p,name)=>p.getByRole('button',{name,exact:true}).tap();
+  const close=p=>p.locator('#sheet .close').tap();
+  await tap(a,'Friends & mail');await a.getByPlaceholder('Exact player nickname').fill('beta');
+  await tap(a,'Send friend request');await a.getByText('Cancel',{exact:true}).waitFor();
+  await tap(b,'Friends & mail');await tap(b,'Accept');
+  await b.getByText(/^alpha · (Online|Offline)$/).waitFor();
+  await a.evaluate(()=>localStorage.setItem('theusual-drive-2',JSON.stringify({time:70000,frames:[[0,52,190,0],[500,55,189,0]]})));
+  await tap(a,'Refresh');await a.getByText(/^beta · (Online|Offline)$/).tap();
+  await a.getByText(/^Send motorbike ghost/).tap();
+  await a.getByText('Race this replay').waitFor();await b.getByText(/^alpha · (Online|Offline)$/).tap();
+  await tap(b,'Race this replay');await b.getByText(/^Gate 1\/11/).waitFor();
+  await b.locator('#play').tap();await tap(b,'Quit race');await b.locator('#town').tap();await tap(b,'Return to rooftop');
+  await close(a);await a.locator('#look').tap();
+  await a.getByPlaceholder('15-digit appearance code').fill('410002222222200');await tap(a,'Preview code');
+  await a.getByText(/^Code loaded/).waitFor();await tap(a,'Wear this look');
+  await a.locator('#crew').tap();await b.locator('#crew').tap();
+  console.log('Appearance transfer, accepted friend and racing a shared replay passed.');
   await a.getByText('Create private roof').tap();
   const code=await a.locator('.invite').innerText();
   await b.locator('#panel input').fill(code);
   await b.getByText('Join roof',{exact:true}).tap();
   await a.getByText('beta',{exact:true}).waitFor();
-  await a.locator('.close').tap();
+  await a.locator('.close').tap();await close(b);
+  await a.locator('#actions').tap();await tap(a,'Actions');await tap(a,'High five');
+  await tap(b,'Accept');await close(a);
   await a.locator('#games').tap();
   await a.getByRole('button',{name:'Chess',exact:true}).tap();
   await b.locator('.chessGrid').waitFor();

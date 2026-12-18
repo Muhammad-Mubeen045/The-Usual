@@ -1,3 +1,4 @@
+import {interpolate} from './replay.js';
 import {contactPanel} from './social.js';
 import {makeBoards} from './boards.js';
 import {places,arrivals,inTown,raceTrack} from './hood.js';
@@ -37,6 +38,7 @@ function tell(s) {
   n.textContent=s;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,3350);
 }
 function show(title,key,...children){
+  if(sheet.open)sheet.dispatchEvent(new Event('replace'));
   mode=key;sheet.querySelector('h2').textContent=title;
   panel.replaceChildren(...children);
   if(!sheet.open)sheet.showModal();
@@ -52,6 +54,16 @@ function save(){
 }
 save();
 let audio;
+const playerMusic=new Audio();
+playerMusic.preload='none';playerMusic.loop=true;playerMusic.volume=.25;
+function music(){
+  if(!prefs.music||!prefs.sound||document.hidden){playerMusic.pause();return;}
+  if(!playerMusic.src)playerMusic.src='/market.wav';
+  if(playerMusic.paused)playerMusic.play().catch(()=>{});
+}
+document.addEventListener('visibilitychange',music);
+window.addEventListener('pagehide',()=>playerMusic.pause());
+
 function tone(freq=480,ms=60,strong=false){
   if(strong&&prefs.haptics&&navigator.userActivation?.hasBeenActive)navigator.vibrate?.(18);
   if(!prefs.sound||!audio||document.hidden)return;
@@ -62,10 +74,11 @@ function tone(freq=480,ms=60,strong=false){
   osc.start(t);osc.stop(t+ms/1000);
 }
 window.addEventListener('pointerdown',()=>{
+  if(prefs.music&&playerMusic.paused)music();
   if(window.AudioContext&&!audio)audio=new AudioContext();
   if(audio?.state==='suspended')audio.resume().catch(()=>{});
 },{passive:true});
-$('sound').onclick=()=>{prefs.sound=!prefs.sound;save();tone();tell(prefs.sound?'Sound on':'Sound off');};
+$('sound').onclick=()=>{prefs.sound=!prefs.sound;save();music();tone();tell(prefs.sound?'Sound on':'Sound off');};
 
 let solo=null;
 let canvas=$('world'),scene,near,inSky;
@@ -285,7 +298,7 @@ function driving(now){
   const a=position(me),elapsed=now-trial.start;
   if(elapsed>300000||!town()){stopTrial();tell('Time trial ended.');return;}
   if(!trial.frames.length||elapsed-trial.frames.at(-1)[0]>100)trial.frames.push([Math.round(elapsed),+a.x.toFixed(2),+a.z.toFixed(2),+(me.angle||0).toFixed(2)]);
-  me.ghost=ghost?.frames?.find(f=>f[0]>=elapsed);
+  me.ghost=interpolate(ghost,elapsed);
   const [x,z]=raceTrack[trial.index];me.gate={x,z};
   const dx=x-a.x,dz=z-a.z,d=Math.hypot(dx,dz);
   $('compass').hidden=false;$('needle').style.transform='rotate('+(Math.atan2(dx,-dz)+scene.yaw)+'rad)';
@@ -294,9 +307,11 @@ function driving(now){
   if(d<4.5){
     tone(880,160,true);
     if(++trial.index===raceTrack.length){
-      const best=(!ghost||elapsed<ghost.time);
+      let record=null;try{record=JSON.parse(localStorage.getItem('theusual-drive-'+trial.ride));}catch{}
+      const best=(!record||elapsed<record.time),beat=trial.challenge?(elapsed<ghost.time?' · Beat the ghost!':' · Ghost won'):'';
+
       if(best)try{localStorage.setItem('theusual-drive-'+trial.ride,JSON.stringify({time:elapsed,frames:trial.frames}));}catch{tell('Storage full. Replay not saved.');}
-      stopTrial();show('Finish line','finish',p((elapsed/1000).toFixed(1)+' seconds'+(best?' · New record':'')),button('Race again',startTrial,'gold'));
+      stopTrial();show('Finish line','finish',p((elapsed/1000).toFixed(1)+' seconds'+beat+(best?' · New record':'')),button('Race again',startTrial,'gold'));
     }
   }
 }
@@ -345,6 +360,7 @@ function frame(now){
       a.angle=Math.atan2(dx,dz);a.facing=dx>0?1:-1;
       const next=constrain(at.x+dx*step/mag,at.z+dz*step/mag);
       Object.assign(a,pack(next.x,next.z));
+      if(a===me&&goal&&mag>.1&&Math.hypot(next.x-at.x,next.z-at.z)<.0001)goal=null;
       if(!direct&&a!==me&&Math.hypot(next.x-at.x,next.z-at.z)<.001)Object.assign(a,{x:a.tx,y:a.ty});
     }
     if(a===me&&goal&&(mag<=step+.005||!a.walking)){
@@ -470,7 +486,9 @@ function syncRoom(next){
       else tell(result);
     }else{if(mode==='kites')sheet.close();tell(next.notice||'Kite Run ended.');}
   }
-  if(next.offer&&next.offer.id!==old?.offer?.id){
+  if(next.offer&&next.offer.id!==old?.offer?.id&&(sheet.open||board.open)){
+    send('respond',{id:next.offer.id,yes:false});
+  }else if(next.offer&&next.offer.id!==old?.offer?.id){
     const id=next.offer.id;
     show('High five?','offer',p(next.offer.from+' is offering a high five.'),button('Accept',async()=>{if(await send('respond',{id,yes:true}))sheet.close();},'gold'),button('Pass',()=>{send('respond',{id,yes:false});sheet.close();}));
   }
@@ -559,7 +577,7 @@ function login(signup=false,reset=false){
     }catch(e){tell(e.message);}finally{submit.disabled=false;}
   };
   show(reset?'Recover account':signup?'Create account':'Sign in','account',
-    p(reset?'Provide your saved recovery code and choose a new passphrase.':signup?'Use a nickname. You’ll get a recovery code when you sign up.':'Enter a private rooftop with up to five friends.'),
+    p(reset?'Provide your saved recovery code and choose a new passphrase.':signup?'Use a nickname and save your recovery code. By joining you agree to keep chat safe. No threats, sexual content, bullying, spam or sharing private details. Report or block abuse.':'Enter a private rooftop with up to five friends.'),
     f,button(signup||reset?'I have an account':'Create account',()=>login(!signup&&!reset)),...(!signup&&!reset?[button('Forgot passphrase?',()=>login(false,true))]:[]),privacy());
 }
 function crew(){
@@ -632,8 +650,8 @@ function look(){
 }
 $('look').onclick=look;
 function settings(){
-  const options=[['Sound effects','sound'],['Vibration when supported','haptics'],['Extra motion','motion']].map(([title,key])=>{
-    const toggle=button(prefs[key]?'On':'Off',()=>{prefs[key]=!prefs[key];save();settings();},prefs[key]?'teal':'');
+  const options=[['Sound effects','sound'],['Music · Market lights','music'],['Vibration when supported','haptics'],['Extra motion','motion']].map(([title,key])=>{
+    const toggle=button(prefs[key]?'On':'Off',()=>{prefs[key]=!prefs[key];save();music();settings();},prefs[key]?'teal':'');
     return row(el('span',title),toggle);
   });
   options.push(row(el('span','Graphics'),button(prefs.quality==='high'?'High':'Battery saver',()=>{
@@ -641,7 +659,7 @@ function settings(){
   })),button(user?'Account · '+user:'Sign in or create account',crew));
   if(user)options.push(button('Delete account',()=>{
     const [label,pass]=field('Confirm your passphrase','password','Passphrase','current-password');
-    show('Delete account?','delete',p('Permanently delete your profile, session and blocks. You will also leave any active table.'),
+    show('Delete account?','delete',p('Permanently delete your profile, session, friends, mail, reports and blocks. You will also leave any active table.'),
       label,button('Permanently delete',async()=>{if(await send('delete',{password:pass.value})){signOut();tell('Account deleted.');}},'danger'),button('Cancel',settings));
   },'danger'));
   options.push(button('Clear local data',()=>show('Clear saved items?','erase',
@@ -816,6 +834,12 @@ function fitHand(){
 window.addEventListener('resize',fitHand);
 
 const boards=makeBoards({show,el,button,p,row,sheet,send,state:()=>({room,user}),tell,tone});
-const contacts=contactPanel({api,show,el,row,p,button,tell,sheet,state:()=>({room})});
+const contacts=contactPanel({api,show,el,row,p,button,tell,sheet,challenge:async replay=>{
+  if(trial||room?.board||room?.race?.target||game)return tell('End the current round first.');
+  await arrive('course');
+  if(!town()||Math.hypot(position(me).x-52,position(me).z-190)>5)return;
+  await ride(replay.ride);if(me.ride!==replay.ride)return;
+  await startTrial();if(trial){ghost=replay;trial.challenge=true;}
+},state:()=>({room})});
 const life=createLife({contacts,crew,el,button,p,row,show,sheet,scene,save,prefs,tone,tell,pose,garage,look,arcade,townMap,send,api,arrive,voice:null,
   state:()=>({room,user,me,people,town:town(),trial,solo})});
