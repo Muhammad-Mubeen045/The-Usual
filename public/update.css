@@ -34,9 +34,9 @@ button[disabled]{opacity:.38}.tiles,.dominoTile{display:flex;flex-wrap:wrap;gap:
 .activity{width:min(100%,46dvh);margin:auto;display:block;border-radius:17px;touch-action:none;background:#163e42;cursor:crosshair}
 .flat,.memory{width:100%;max-height:47dvh;object-fit:contain;display:block;margin:auto;border-radius:15px;background:linear-gradient(#302943,#49364b);touch-action:none}
 #panel .twins button{min-height:49px;border-radius:15px}
-#panel .twins button:nth-child(4n+1){background:#3d344d}
-#panel .twins button:nth-child(4n+2){background:#234149}
-#panel .twins button:nth-child(4n+3){background:#473039}
-#panel .twins button:nth-child(4n){background:#303753}
+#panel .twins button:nth-child(4n+1):not(.gold){background:#3d344d}
+#panel .twins button:nth-child(4n+2):not(.gold){background:#234149}
+#panel .twins button:nth-child(4n+3):not(.gold){background:#473039}
+#panel .twins button:nth-child(4n):not(.gold){background:#303753}
 .chessGrid button.ivory{color:#fff6df;-webkit-text-stroke:.65px #fff5d6}
 .chessGrid button{font-variant-emoji:text}

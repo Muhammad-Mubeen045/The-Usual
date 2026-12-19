@@ -53,6 +53,53 @@ try{
   await a.locator('#actions').tap();await tap(a,'Actions');await tap(a,'High five');
   await tap(b,'Accept');await close(a);
   await a.locator('#games').tap();
+  await tap(a,'Read the Room · 2–6 friends');await tap(a,'Start with friends');
+  await a.locator('.readPick').first().tap();await a.getByText(/Answer locked/).waitFor();
+  assert.equal(await b.locator('.matchWin').count(),0);
+  await b.locator('.readPick').first().tap();
+  await a.locator('.matchWin').waitFor();await b.locator('.matchWin').waitFor();
+  await tap(a,'Next round');
+  await b.locator('.readPick').last().tap();await a.locator('.readPick').last().tap();
+  await a.getByText(/Best read/).waitFor();await tap(a,'Finish game');
+  await b.locator('#sheet').waitFor({state:'hidden'});
+  console.log('Private predictions and reveal passed.');
+  await tap(a,'Trips');await tap(a,'Coral Bay');await a.locator('#sheet').waitFor({state:'hidden'});await a.locator('#roofname').filter({hasText:'Coral Bay'}).waitFor();
+  await b.locator('#crew').tap();await tap(b,'Meet alpha · Coral Bay');
+  await b.locator('#sheet').waitFor({state:'hidden'});await b.locator('#roofname').filter({hasText:'Coral Bay'}).waitFor();
+  const part=async(p,place)=>{
+    await tap(p,'Map');await tap(p,'Walk to '+place);await tap(p,'Compose');
+    await p.locator('.pads button').first().tap();await tap(p,'Record part');await p.getByText('Part recorded').waitFor();await close(p);
+  };
+  await Promise.all([part(a,'Pier bells'),part(b,'Reef strings')]);
+  await part(b,'Buoy drums');
+  await tap(a,'Map');await tap(a,'Walk to Harbour stage');await tap(a,'Play show');
+  await tap(a,'Start the show');
+  for(const client of [a,b]){
+    await client.locator('#liveSong').waitFor();
+    const saved=await client.evaluate(()=>localStorage.getItem('theusual-song-tide'));
+    assert.match(saved,/^song1:tide:[0-5]{8}:[0-5]{8}:[0-5]{8}$/);
+    await tap(client,'Trips');await tap(client,'Rooftop');
+  }
+  console.log('Two contributors made a song, started a concert and both saved the music.');
+  for(const client of [a,b]){
+    await client.locator('#crew').tap();await tap(client,'Friends & mail');
+    await client.getByText(client===a?/^beta · (Online|Offline)$/:/^alpha · (Online|Offline)$/).tap();
+  }
+  await tap(a,'Send Coral Bay song · notes only');await tap(a,'Play postcard');
+  await tap(a,'Hide a letter');await a.getByPlaceholder('A note for beta').fill('Remember this evening!');
+  await a.getByLabel('Letter landmark').selectOption('dune1');await tap(a,'Hide for beta');
+  await a.getByText(/Hidden at Moon strings/).waitFor();await close(a);
+  await tap(b,'Refresh');await tap(b,'Find letter');
+  assert.equal(await b.getByText('Remember this evening!').count(),0);
+  await tap(b,'Go to Ember Fort');await b.locator('#findLetter').tap();
+  await b.getByText('Open letter from alpha',{exact:true}).waitFor();
+  await b.getByText('Compose',{exact:true}).waitFor();
+  await b.waitForTimeout(500);await tap(b,'Open letter from alpha');
+  await b.getByText('Remember this evening!',{exact:true}).waitFor();await close(b);
+  await tap(b,'Trips');await tap(b,'Rooftop');
+  console.log('Music postcard, hidden letter and landmark delivery passed.');
+
+  await a.locator('#games').tap();
   await a.getByRole('button',{name:'Chess',exact:true}).tap();
   await b.locator('.chessGrid').waitFor();
   await a.locator('[aria-label="e2"]').tap();

@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#171528"><title>The Usual · Lahore</title>
-<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/update.css"><link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/update.css"><link rel="stylesheet" href="/journey.css"><link rel="icon" href="/icon.svg">
 </head><body>
 <canvas id="world" aria-label="Lahore rooftop. Drag the joystick to walk or tap a destination."></canvas>
 <div id="tags" aria-hidden="true"></div>
@@ -12,9 +12,9 @@
   <div class="row"><button id="sound" class="circle glass" aria-label="Toggle sound"></button><button id="settings" class="circle glass" aria-label="Settings"></button></div>
 </header>
 <div id="mapTools"><button class="glass" id="explore"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg> Map</button><button id="reset" aria-label="Reset camera" class="glass circle"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 0 2-5L3 9M3 4v6h6M12 8l3 7-3-1-3 1z"/></svg></button></div>
-<div id="extras"><button class="glass" id="town">City</button><button class="glass" id="actions" aria-label="Phone"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 5h4M11 19h2"/></svg></button></div>
+<div id="extras"><button class="glass" id="trips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 20 5-15 4 7 3-4 6 12zM7 12l3 1 2-2"/></svg>Trips</button><button class="glass" id="town">City</button><button class="glass" id="actions" aria-label="Phone"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 5h4M11 19h2"/></svg></button></div>
 <div id="compass" class="glass" hidden><span id="needle">↑</span><span><b id="progress"></b><small id="score"></small></span></div>
-<div id="banner" role="status" hidden></div>
+<button id="findLetter" hidden></button><button id="liveSong" hidden></button><div id="banner" role="status" hidden></div>
 <div id="stick" aria-label="Drag to walk"><div></div></div>
 <button id="wave" class="circle glass" aria-label="Wave"></button>
 <button id="play" class="gold"></button>

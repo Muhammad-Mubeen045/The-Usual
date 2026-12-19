@@ -1,9 +1,14 @@
-# The Usual 0.3 • What you can actually play
+# The Usual 0.4 • What you can actually play
 
-The Android playtest and the web client share one game. The Unity folder contains a separate, earlier native prototype. Both can talk to the local server. Use two copies of the web client or Android playtest for the full social feature set.
+The Android playtest and the web client share one game. The Unity folder contains a separate, earlier native prototype. Both can talk to the local server for the base activities. Unity does not support trips, prediction rounds or new social tools. Use a separate room for Unity. Use two copies of the web client or Android playtest for the full social feature set.
 
 | Activity | Android playtest and browser | Unity project |
 | --- | --- | --- |
+| Trips | Three additional 64 × 64 m walkable destinations with 15 landmarks and guided routes. Coral Bay, Pine Pass and Ember Fort are fictional settings | No trips |
+| Music | Three instruments per trip. Solo or shared room composition, stage effects, saved notes, music postcards and souvenirs on the rooftop railing | No music editor |
+| Read the Room | Two to six private players or pass a single phone. One question per participant. Choices revealed together | No prediction game |
+| Time and place | Timed letters at in-game landmarks, friend meet shortcuts, chat mute for the current visit, presence choices, pause friend requests and unblock | No inbox |
+| Daily games | Wind-adjusted target throws, gate slalom and one-stroke star puzzles. Local records and optional movement trails | No daily games |
 | Explore | 30 × 24 m rooftop, elevated terrace, a separate 200 × 200 m district with 12 marked destinations, navigation, orbit, zoom and weather | Rooftop, terrace, district and landmark travel |
 | Character | One-face landmark detection, approximate colour and shape matching, 15 editable properties and a separate jacket colour. Optional appearance sharing | Simpler Android colour suggestions and a 15-digit code. Displays shared looks. The local style stays on the Unity device |
 | Rooms | Two to six players, text and bubbles, poses, optional high five near a friend, host controls, reporting and blocking | Basic rooms, walking, waves, chat and moderation |
@@ -16,7 +21,17 @@ The Android playtest and the web client share one game. The Unity folder contain
 | Personal spaces | Apartment with movable furniture, camera album, cinema slideshow, saved time capsules and weather. These are local to this device and game origin | No editor or album |
 | Release readiness | Signed test APK. Backend requires a running server. No public service | Needs an Editor build and device run |
 
-## A ten-minute playtest
+## Journeys acceptance test
+
+1. Start offline. Enter each trip using the top left button. Check that music cues, chat labels and buttons are readable on both a small portrait phone and in landscape. Set Extra motion off and verify that the camera does not orbit by itself.
+2. Split a private room between two places. Confirm that the person at the other destination disappears from the scene and can still chat. Use Friends → Meet to travel to their area. Have both players edit the same instrument. The second save must prompt a reload rather than erase the first edit.
+3. Have two friends record different parts of one song. The third part unlocks a show. Both players should have the destination open in the foreground, outside a menu. Check the 20-second display, the saved tune and a souvenir on the roof. Timing is approximate across networks. Each new show replaces that location’s previous device recording.
+4. Try one daily challenge in each place. Check XP, equip a trail and turn off Extra motion. Check no duplicate score is awarded for leaving early.
+5. Send a song, a hidden note and a timed note. Verify the correct friend can only see a clue until their avatar reaches the landmark. Repeat after a server restart. Check request controls, hidden presence and unblocking. On a shared phone clear local data separately.
+6. Play Read the Room on two devices. Ask one participant to stop halfway. The host must be able to end the round. Play one pass-and-play round, verifying that the handoff hides the last answer. A shared phone relies on players respecting the handoff.
+7. Let a friend start their own activity. Record whether they choose a new song, a rematch or hiding another letter without being prompted. This is the key design test before enlarging the map again.
+
+## Base game regression test
 
 1. **Minutes 0–2.** Launch offline. Make a character in Avatar, rotate, change one feature and tap Wear this look. Relaunch. Check that the style persists and sharing is off on a fresh profile. Try a landscape photo with no face and recover using manual editing.
 2. **Minutes 2–4.** Visit Market Square. Use the phone camera, open My home and move a piece of furniture. Save, leave and reopen. Check the newest picture and saved layout. Change weather. Check that a second phone cannot see your local pictures.

@@ -141,8 +141,8 @@ export function studio({el,p,row,button,show,sheet,prefs,submit,tell,reset}){
   upload.type='file';upload.accept='image/jpeg,image/png,image/webp';upload.hidden=true;upload.id='selfie';
   const choose=button('Create from selfie',()=>upload.click(),'teal');
   const ok=button('Wear this look',async()=>{if(await submit(look,{...draft},share.checked))sheet.close();},'gold');
-  const share=el('input');share.type='checkbox';share.checked=prefs.shareStyle===true;
-  const consent=el('label','','shareStyle');consent.append(share,' Show these style choices to friends in my room');
+  const share=el('input');share.type='checkbox';share.checked=prefs.shareStyle===true;share.disabled=!prefs.signedIn;
+  const consent=el('label','','shareStyle');consent.append(share,prefs.signedIn?' Share my style with this account’s rooms':' Private on this device · Sign in to share a look');
   let renderer,model,scene,camera,lights=[],geometry,mat;
   try{
     renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});

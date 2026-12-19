@@ -1,3 +1,5 @@
+import {landing,tripAt,zone,tripStops,scoreSong,validTrack,emptySong} from '../public/trips.js';
+import {dealReads,chooseRead,readView,advanceRead} from '../public/instinct.js';
 import {Chess} from 'chess.js';
 import {create,take,publicBoard} from '../public/play.js';
 import {arrivals,inTown} from '../public/hood.js';
@@ -30,9 +32,12 @@ export function rooms(auth,notify) {
     if(!r) return;
     membership.delete(id);
     const host=r.players[0].id===id;
+    const leaving=r.players.find(p=>p.id===id).name;
     r.players=r.players.filter(p=>p.id!==id);
     r.chat=r.chat.filter(m=>m.uid!==id);
     if(r.race){r.race=null;r.notice='Kite Run ended when a player left.';}
+    if(r.reads){r.reads=null;r.notice='Prediction game ended when someone left.';}
+    for(const song of Object.values(r.songs))song.by=song.by.map(n=>n===leaving?'':n);
     if(r.board){r.board=null;r.notice='Board closed when a player left.';}
     if(r.game) {r.game=null;r.notice='A seat opened. The host can deal again.';}
     if(!r.players.length) invited.delete(r.code);
@@ -46,7 +51,7 @@ export function rooms(auth,notify) {
     const host=r.players[0]===me;
     const offer=me.offer?.until>Date.now()&&r.players.some(v=>v.id===me.offer.source)?{id:me.offer.id,from:me.offer.from}:null;
     return {
-      host,offer, code:host?r.code:null, until:host?r.until:null,
+      host,offer,reads:readView(r.reads,me.name),songs:r.songs,serverTime:Date.now(), code:host?r.code:null, until:host?r.until:null,
       players:r.players.map(({name,x,y,seat,look,wave,avatar,ride,pose,posed,lastTrip})=>({name,x,y,seat,look,wave,avatar,ride,pose,posed,lastTrip})),
       chat:r.chat.map(({id,name,text})=>({id,name,text})),notice:r.notice,
       board:publicBoard(r.board,me.name),race:r.race||null,
@@ -60,7 +65,7 @@ export function rooms(auth,notify) {
       if(r)fail(409,'Leave this rooftop first.');
       if(action==='create'){
         if(invited.size>=256)fail(503,'All rooftops are occupied.');
-        const room={players:[],chat:[],notice:'',game:null,banned:new Set()};
+        const room={songs:{},players:[],chat:[],notice:'',game:null,banned:new Set()};
         rotate(room);return enter(room,u);
       }
       const room=typeof b.code==='string' && invited.get(b.code.toUpperCase());
@@ -71,15 +76,38 @@ export function rooms(auth,notify) {
       room.race=null;
       if(room.game?.winners.length)room.game=null;
       if(room.board?.result)room.board=null;
-      if(room.board||room.game)fail(409,'The table is playing. Join between rounds.');
+      if(room.reads||room.board||room.game)fail(409,'The table is playing. Join between rounds.');
       return enter(room,u);
     }
     if(!r)fail(403,'Join a rooftop first.');
     const p=r.players.find(p=>p.id===u.id);
     p.last=Date.now();
-    if(['start','rotate','remove','end','race','board'].includes(action)&&p!==r.players[0])
+    if(['start','rotate','remove','end','race','board','read','advance'].includes(action)&&p!==r.players[0])
       fail(403,'Only the host can do that.');
+    if(r.reads&&['start','board','race'].includes(action))fail(409,'Close the prediction game first.');
     switch(action) {
+      case 'read':{
+        if(r.reads||r.board||r.game||r.race?.target||r.players.length<2)fail(409,'Need two friends and an open table.');
+        r.reads=dealReads(r.players.map(v=>v.name),randomInt,randomUUID());break;
+      }
+      case 'predict':if(!chooseRead(r.reads,p.name,b))fail(409,'That answer is locked.');break;
+      case 'advance':if(!advanceRead(r.reads,b))fail(409,'Wait for everyone to answer.');break;
+      case 'compose':case 'perform':{
+        const loc=unpack(p.x,p.y),trip=tripAt(loc.z);
+        if(!trip||trip.id!==b.trip||r.game||r.board||r.reads)fail(409,'Visit the instrument between rounds.');
+        const slot=action==='compose'?b.slot:3;
+        const site=trip.sites[slot];
+        if(!Number.isInteger(slot)||slot<0||slot>3||Math.hypot(loc.x-site.x,loc.z-site.z)>4.9)fail(409,'Move closer to this station.');
+        const song=r.songs[trip.id]??emptySong();
+        if(Date.now()-song.show<20000)fail(409,'Let the show finish first.');
+        if(action==='compose'){
+          if(!scoreSong(song,p.name,slot,b.notes,b.revision))fail(409,'Reopen this instrument to load the latest part.');
+        }else{
+          if(!song.notes.every(validTrack))fail(409,'Record all three parts first.');
+          song.show=Date.now();
+        }
+        r.songs[trip.id]=song;break;
+      }
       case 'rotate':rotate(r);break;
       case 'remove':case 'block':{
         const other=r.players.find(p=>p.name===b.name);
@@ -114,9 +142,9 @@ export function rooms(auth,notify) {
         break;
       }
       case 'travel':{
-        const stop=arrivals.find(s=>s.id===b.stop);
-        if(!stop||r.board||r.race?.target||r.game&&!r.game.winners.length)fail(409,'Travel after the round ends.');
-        Object.assign(p,pack(stop.x,stop.z));p.ride=0;p.lastTrip=(p.lastTrip||0)+1;break;
+        const stop=[...arrivals,...tripStops].find(s=>s.id===b.stop);
+        if(!stop||r.reads||r.board||r.race?.target||r.game&&!r.game.winners.length)fail(409,'Travel after the round ends.');
+        Object.assign(p,pack(landing(stop,p.seat),stop.z));p.ride=0;p.lastTrip=(p.lastTrip||0)+1;break;
       }
       case 'offer':{
         const target=r.players.find(v=>v.name===b.name);
@@ -135,13 +163,13 @@ export function rooms(auth,notify) {
         p.pose=b.pose;p.posed=Date.now();break;
       }
       case 'ride':{
-        if(!Number.isInteger(b.ride)||b.ride<0||b.ride>3||!inTown(unpack(p.x,p.y).z))fail(400,'Use the garage in town.');
+        if(!Number.isInteger(b.ride)||b.ride<0||b.ride>3||zone(unpack(p.x,p.y).z)!=='square')fail(400,'Use the garage in town.');
         p.ride=b.ride;break;
       }
       case 'walk':{
         if(![b.x,b.y].every(Number.isFinite))fail(400,'Invalid position.');
         const allowed=bound(b.x,b.y);
-        if(inTown(unpack(p.x,p.y).z)!==inTown(unpack(allowed.x,allowed.y).z))fail(409,'Use the map to switch locations.');
+        if(zone(unpack(p.x,p.y).z)!==zone(unpack(allowed.x,allowed.y).z))fail(409,'Use the map to switch locations.');
         if(r.race?.target){
           // Debit metres along an unobstructed path. Never accept a client score,
           // target or clock. Allow packets to arrive in small bursts.
@@ -181,7 +209,7 @@ export function rooms(auth,notify) {
         if(r.players.length<2||r.board||r.game&&!r.game.winners.length)fail(409,'Need two players and a free table.');
         r.round=randomUUID();r.notice='';
         r.game=deal(r.players.map(p=>p.name),randomInt);break;
-      case 'end':r.notice=r.race?'Host ended Kite Run.':'Host closed the table.';r.race=null;r.game=null;r.board=null;break;
+      case 'end':r.reads=null;r.notice=r.race?'Host ended Kite Run.':'Host closed the table.';r.race=null;r.game=null;r.board=null;break;
       case 'move':
         if(!r.game||r.round!==b.round)fail(409,'That round has ended.');
         try {move(r.game,u.name,b);}catch(err){fail(409,err.message);}
@@ -201,5 +229,9 @@ export function rooms(auth,notify) {
     const p=membership.get(id)?.players.find(p=>p.id===id);
     if(p)p.last=Date.now();
   }
-  return {act,state,leave,tick,touch};
+  function position(id){
+    const p=membership.get(id)?.players.find(a=>a.id===id);
+    return p?{x:p.x,y:p.y}:null;
+  }
+  return {act,state,leave,tick,touch,position};
 }

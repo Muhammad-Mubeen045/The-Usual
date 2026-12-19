@@ -35,3 +35,12 @@ This is a limited test. A dedicated security review, production secrets manageme
 The server checks finite coordinates, bounds positions and separates characters from furniture. Free exploration is social movement without competitive rewards. During a race the server limits distance along a navigable path using elapsed server time, caps accumulated movement credit at six metres and sets every target. Only the first accepted position within 1.25 m scores. User-supplied scores are ignored. This limits teleporting but cannot prevent automated inputs or compensate for all network latency. Keep this mode unranked. Scores are transient and the solo best stays on device.
 
 The bundled renderer is installed from the lockfile and carries its license in the generated scripts. It uses no third-party asset host. Gallery edits and stored portraits stay in the local origin. A practice profile and a laptop-connected profile use separate origins.
+
+
+## Journeys and private mail
+
+- Presence visibility and inbound request preferences persist per account. These affect the friends list and new requests. Room members can see each other. Room mute is a local display option for the current visit. Blocking deletes the link and conversation. Unblocking only removes the caller’s own block.
+- The SQLite upgrade adds sharing preferences and landmark references with cascading deletes. Take a private backup of the database and its WAL before upgrading a real test server. The letter lookup verifies an accepted relationship, recipient, message ID, delivery window and the character's server position. This is a fictional game puzzle. A modified client could spoof ordinary free-roam movement. Never rely on it to protect secrets. No physical location is used.
+- Room music has fixed-size eight-step tracks, three per destination. The server checks room membership, distance, allowed notes, revision numbers and show timing. Notes can survive the contributor leaving, without credit. Saved mixes and music postcards can outlast a room. Daily scores and trails are device-only. No ranked or monetary rewards depend on them.
+- Prediction answers are server-side. Before reveal only readiness, your own answer and earlier points are visible. Leaving cancels the prediction round. Pass-and-play offers visual privacy only.
+- Avatar style sharing requires a signed-in choice. Sign-out clears the sharing preference. On a shared device, clear the local profile before another player uses the app. Files, private mail and game data are not end-to-end encrypted.

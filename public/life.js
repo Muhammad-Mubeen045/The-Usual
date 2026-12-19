@@ -105,7 +105,7 @@ export function createLife(ui){
   }
   function phone(){
     const {user,town,room,trial}=state();
-    const options={'Camera':camera,'Album':()=>gallery(),'Actions':gestures,'Avatar':look,'Contacts':()=>user?contacts():crew(),'Map':townMap,
+    const options={'Trips':ui.trips,'Camera':camera,'Album':()=>gallery(),'Actions':gestures,'Avatar':look,'Contacts':()=>user?contacts():crew(),'Map':ui.guide,
       'My home':()=>place('home'),'Weather':atmosphere,'Time capsule':vault,'Records':achievements,'Cinema':screening,'Sports':games.sports};
     if(town&&!trial)options['Motor club']=garage;
     show('My phone','phone',el('small',(room?'Private room':'Practice')+' · '+(town?'Old City':'Rooftop')),grid(options));

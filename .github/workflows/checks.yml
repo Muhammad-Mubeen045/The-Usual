@@ -28,3 +28,4 @@ jobs:
       - run: dotnet run --project tests/dotnet/RulesCheck.csproj
       - run: npx playwright-core install chromium
       - run: npm run test:browser
+      - run: npm run test:travel
