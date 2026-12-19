@@ -484,7 +484,7 @@ function syncRoom(next){
     return;
   }
   if(!old){practice();practiceChat=[];}
-  room=next;travel.sync(next);jam.sync(next);
+  room=next;travel.sync(next);
   people=next.players.map(p=>{
     const prior=old&&people.find(a=>a.name===p.name);
     const a=prior||spawn(p);
@@ -498,6 +498,7 @@ function syncRoom(next){
   });
   me=people.find(p=>p.name===user);
   if(!me){practice();return;}
+  jam.sync(next);
   if(next.race?.target&&old?.race?.id!==next.race.id){beginRun();tell('Kite Run · Catch five gold kites!');}
   if(next.race&&old?.race?.id===next.race.id&&old.race.caught<next.race.caught){
     const winner=people.find(p=>p.name===next.race.last);
@@ -626,7 +627,7 @@ function crew(){
       if(a!==me){
         r.append(button(muted.has(a.name)?'Unmute':'Mute',()=>{
           if(muted.has(a.name))muted.delete(a.name);else{muted.add(a.name);a.until=0;}
-          crew();tell(muted.has(a.name)?'Chat hidden for this visit.':'Chat visible again.');
+          crew();tell(muted.has(a.name)?'Chat and Jam muted for this visit.':'Chat and Jam unmuted.');
         }));
         if(room.host)r.append(button('Remove',()=>send('remove',{name:a.name})));
         r.append(button('Block',()=>show('Block '+a.name+'?','confirm',
@@ -700,7 +701,7 @@ function settings(){
   options.push(button('Clear local data',()=>show('Clear saved items?','erase',
     p('Removes local photos, your saved avatar, capsules, last Jam take, songs, skill records, replays, decorations and preferences for this profile.'),
     button('Clear this device',async()=>{try{await forgetTakes();}catch{return tell('Could not clear music storage. Please retry.');}for(const k of Object.keys(localStorage))if(k.startsWith('theusual-')||k==='usual-prefs')localStorage.removeItem(k);location.reload();},'danger'),
-    button('Cancel',settings))),privacy(),el('small','THE USUAL    /    0.5 · Riverlights playtest'));
+    button('Cancel',settings))),privacy(),el('small','THE USUAL    /    0.6 · Live at Riverlights playtest'));
   show('Settings','settings',...options);
 }
 $('settings').onclick=settings;

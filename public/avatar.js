@@ -59,7 +59,7 @@ export async function fromPhoto(file,base){
 function hairRGB(idx,i){return parseInt(hair[idx].slice(i*2+1,i*2+3),16);}
 
 // The editor and the world use the same joint positions and wardrobe.
-export function rig(look,value){
+export function rig(look,value,performing=false){
   const a=valid(value)?value:defaults(look),body=new T.Group(),parts=[];
   const face=skin[a.tone],h=hair[a.hair],jacket=palettes[look],jeans='#262a40',white='#fff1dd';
   function joint(parent,x,y,z){
@@ -119,11 +119,13 @@ export function rig(look,value){
       if(a.glasses===1)part(head,s*.105,.05,.261,.147,.089,.012,'#dcb897');
       else part(head,s*.12,.078,.263,.074,.01,.012,'#7390ab');
     }
-    const arm=joint(top,s*.305,.54,0);arms.push(arm);
-    part(arm,0,-.209,0,.176,.52,.23,jacket);
-    part(arm,0,-.456,.013,.146,.141,.156,a.top===1?face:jeans);
-    sphere(arm,0,-.576,.028,.153,.207,.166,face);
-    if(a.extra===1&&s===-1)part(arm,0,-.481,.015,.172,.069,.197,'#dcb661');
+    if(!performing){
+      const arm=joint(top,s*.305,.54,0);arms.push(arm);
+      part(arm,0,-.209,0,.176,.52,.23,jacket);
+      part(arm,0,-.456,.013,.146,.141,.156,a.top===1?face:jeans);
+      sphere(arm,0,-.576,.028,.153,.207,.166,face);
+      if(a.extra===1&&s===-1)part(arm,0,-.481,.015,.172,.069,.197,'#dcb661');
+    }
     const leg=joint(body,s*.136,.83,0);legs.push(leg);
     part(leg,0,-.346,0,.238,.714,.281,a.top===2?white:jeans);
     part(leg,0,-.698,.054,.24,.169,.383,white);
@@ -132,7 +134,7 @@ export function rig(look,value){
   }
   if(a.glasses)part(head,0,.063,.253,.07,.022,.026,jeans);
   if(a.extra===3)part(top,0,.314,-.232,.421,.556,.229,'#71413a');
-  return {body,top,head,arms,legs,parts,size};
+  return {body,top,head,arms,legs,parts,size,part,joint,face,jacket,style:a};
 }
 
 export function studio({el,p,row,button,show,sheet,prefs,submit,tell,reset}){

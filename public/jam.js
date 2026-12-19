@@ -1,3 +1,4 @@
+import {stageView} from './concert.js';
 import {sample,keyOK,emptyBar,demoBar,kits,rate,makeWav,maxSeconds} from './synth.js';
 import {exportWav} from './media.js';
 const dbKey='usual-music-v1';
@@ -38,16 +39,18 @@ export function liveJam(ui){
     if(online){
       show('Join jam','joinJam',el('h3',room.jam?'Your friends are playing':'Start a jam for this room'),
         p('Everyone who joins can hear and save the group’s instrument mix. No voice, text or microphone is recorded.'),
-        button('Join and play',()=>start(startKit,true,onPlay),'gold'),button('Cancel',()=>sheet.close()));
+        button('Join and play',()=>start(startKit,true,onPlay),'gold'),
+        button('Watch & dance',()=>start(startKit,true,onPlay,true),'teal'),button('Cancel',()=>sheet.close()));
     }else start(startKit,false,onPlay);
   }
-  function start(startKit,online,onPlay){
+  function start(startKit,online,onPlay,watching=false){
     if(current)return;
     const ctx=audio();
     if(!ctx)return tell('Tap Jam again to start audio.');
     ctx.resume().catch(()=>tell('Tap a pad to resume sound.'));
     const session=online?Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join(''):null;
-    const who=state().user;
+    const who=online?state().user:'You';
+    let dance='sway',backing=false;
     const buffers=new Map(),mix=ctx.createGain(),compress=ctx.createDynamicsCompressor();
     compress.threshold.value=-13;compress.knee.value=8;compress.ratio.value=5;
     mix.gain.value=.86;mix.connect(compress).connect(ctx.destination);
@@ -70,7 +73,8 @@ export function liveJam(ui){
     strip.append(light,status,mute);
     const setStatus=text=>{status.textContent=text;};
     setStatus(online?'Connecting…':'Solo studio');
-    function hear(key,time=ctx.currentTime,gain=1,monitor=false){
+    function hear(key,time=ctx.currentTime,gain=1,monitor=false,player=who){
+      if(!ended&&!monitor&&!document.hidden)performanceView.note(player,key,time);
       if(ended||!keyOK(key)||document.hidden||!prefs.sound)return;
       if(!buffers.has(key)){
         const wave=sample(key),buffer=ctx.createBuffer(1,wave.length,rate);
@@ -84,6 +88,95 @@ export function liveJam(ui){
     }
     const now=()=>Date.now()+offset;
     const period=()=>15000/bpm;
+    const performanceView=stageView(ui,who,()=>ctx.currentTime,()=>(now()-origin)/(period()*4));
+    const modeLine=el('div','','stageActions'),dances=el('div','','danceActions'),reactions=el('div','','reactions');
+    const role=button('',()=>switchRole(!watching),'stageRole');
+    const added=button('Add band',()=>{
+      backing=!backing;renderStage();
+      if(!recording)setInfo(backing?'Practice musicians are playing. Try Close-up or drag the camera.':'Play solo, or add a Starter beat below.');
+    });
+    const seenCheers=new Map();
+    // A solo rehearsal is explicitly local. Its rhythm section uses the same clock as the pads.
+    const practice=[
+      {name:'Zain',look:1,part:0,bar:demoBar().map(notes=>notes.filter(k=>k<8))},
+      {name:'Sana',look:2,part:3,bar:[[24],[],[],[],[26],[],[24],[],[28],[],[],[27],[26],[],[25],[]]},
+      {name:'Iqra',look:4,part:2,bar:[[16,18],[],[],[19],[],[],[20],[],[21],[],[20],[],[19],[],[16],[]]}
+    ];
+    function partners(){
+      if(online||!backing)return [];
+      return watching?practice:practice.filter(a=>a.part!==bank).slice(0,2);
+    }
+    function renderStage(){
+      const {people,me}=state(),mine={name:who,look:me.look,avatar:me.avatar,part:watching?-1:bank,dance};
+      const list=online&&peers.length?peers.map(p=>{
+        if(p.name===who)return mine;
+        const person=people.find(a=>a.name===p.name);
+        return {...p,look:person?.look??0,avatar:person?.avatar};
+      }):[mine,...partners()];
+      if(!online&&backing)list.push({name:'Hamza',look:5,part:-1,dance:'bhangra'});
+      performanceView.arrange(list);
+      for(const name of seenCheers.keys())if(!peers.some(p=>p.name===name))seenCheers.delete(name);
+      for(const p of peers){
+        const c=p.cheer;
+        if(!c||seenCheers.get(p.name)===c.at)continue;
+        seenCheers.set(p.name,c.at);
+        if(!muted.has(p.name)&&Math.abs(now()-c.at)<2200)performanceView.cheer(p.name,c.kind);
+      }
+      role.textContent=watching?'Take the stage':'Watch & dance';
+      added.textContent=backing?'Solo':'Add band';
+      added.hidden=watching;
+      node.classList.toggle('watching',watching);
+      dances.hidden=!watching;
+      if(!watching)expand(false);
+      for(const b of dances.querySelectorAll('[data-move]'))b.setAttribute('aria-pressed',String(b.dataset.move===dance));
+      for(const item of [section,guide,stepsRow,deck,instruments])item.hidden=watching;
+      controls.hidden=watching&&online&&!state().room?.host;
+      if(!online)setStatus(backing?'Practice band':'Solo studio');
+    }
+    async function switchRole(toFloor){
+      if(role.disabled||ended)return;
+      if(online&&!joined)return setInfo('Wait for the room connection.');
+      role.disabled=true;
+      try{
+        if(online)await send('part',{part:toFloor?-1:bank});
+        if(ended)return;
+        watching=toFloor;
+        if(watching){
+          clearTimeout(changeId);sendQueue=[];overdub=false;
+          dub.classList.remove('armed');if(!online)backing=true;
+        }else if(bar.some(notes=>notes.length))modified();
+        renderStage();
+        setInfo(watching?'Your loop is paused. Pick a dance or cheer.':'Tap a pad. Slide across the keys to play.');
+      }catch(e){setInfo(e.message);}
+      finally{role.disabled=false;}
+    }
+    for(const move of ['sway','bhangra','bounce','clap']){
+      const b=button(move[0].toUpperCase()+move.slice(1),async()=>{
+        if(!watching||dance===move)return;
+        try{
+          if(online)await send('dance',{dance:move});
+          if(!ended){dance=move;renderStage();}
+        }catch(e){setInfo(e.message);}
+      });
+      b.dataset.move=move;dances.append(b);
+    }
+    const theatre=button('Expand',()=>expand(!sheet.classList.contains('bigStage')),'expandStage');
+    function expand(on){
+      sheet.classList.toggle('bigStage',on);
+      theatre.textContent=on?'Shrink':'Expand';
+      theatre.setAttribute('aria-pressed',String(on));
+      if(on)sheet.scrollTop=0;
+    }
+    if(!performanceView.view.querySelector('canvas').hidden)dances.append(theatre);
+    for(const [name,cheer] of [['♥ Love','love'],['Encore!','encore'],['🔥 Fire','fire']]){
+      reactions.append(button(name,async()=>{
+        if(!online)return performanceView.cheer(who,cheer);
+        try{await send('cheer',{cheer});}catch(e){setInfo(e.message);}
+      }));
+    }
+    modeLine.append(role);
+    if(!online)modeLine.append(added);
+    modeLine.append(reactions);
     function flash(k){
       if(Math.floor(k/8)!==bank)return;
       const pad=pads[k%8];
@@ -91,7 +184,7 @@ export function liveJam(ui){
       else{pad.classList.add('ping');setTimeout(()=>pad.classList.remove('ping'),90);}
     }
     function updateMembers(){
-      const text=peers.map(p=>p.name+(p.rec?' ● REC':'')).join('    ·    ');
+      const text=peers.map(p=>p.name+(p.rec?' ● REC':'')+' / '+(kits[p.part]?.[0]||'Floor')).join('    ·    ');
       if(lastPaint===text)return;
       lastPaint=text;members.textContent=text;
     }
@@ -101,27 +194,28 @@ export function liveJam(ui){
       const mine=v?.players.some(p=>p.name===who);
       if(!mine){
         if(joined){
-          joined=false;peers=[];updateMembers();finishTake();
+          joined=false;peers=[];updateMembers();renderStage();finishTake();
           setStatus('Local only');setInfo('Room link closed. Close Jam and rejoin to share again.');
         }
         return;
       }
-      if(!joined&&bar.some(notes=>notes.length)){joined=true;modified();}
+      if(!joined&&!watching&&bar.some(notes=>notes.length)){joined=true;modified();}
       joined=true;
       if(Math.abs(room.serverTime-Date.now()-offset)>100)offset=room.serverTime-Date.now();
       if(v.bpm!==bpm||origin!==v.origin){bpm=v.bpm;origin=v.origin;cursor=-1;}
-      peers=v.players;updateMembers();paintTempo();
-      setStatus('Live · '+peers.length+' playing');
+      peers=v.players;updateMembers();paintTempo();renderStage();
+      const watchers=peers.filter(p=>p.part<0).length;
+      setStatus('Live · '+(peers.length-watchers)+' playing'+(watchers?' · '+watchers+' watching':''));
     }
     function receive(v){
       if(ended||!joined||!v||muted.has(v.from)||!peers.some(p=>p.name===v.from)||Math.abs(now()-v.at)>1800)return;
       if(!Array.isArray(v.notes)||v.notes.length>8)return;
-      for(const k of v.notes)if(keyOK(k)){hear(k,ctx.currentTime+.012,.83);flash(k);}
+      for(const k of v.notes)if(keyOK(k)){hear(k,ctx.currentTime+.012,.83,false,v.from);flash(k);}
       light.dataset.from=v.from;light.dataset.hits=String(+(light.dataset.hits||0)+v.notes.length);
       light.classList.add('pulse');setTimeout(()=>light.classList.remove('pulse'),165);
     }
     async function flush(){
-      if(sending||!sendQueue.length||ended)return;
+      if(sending||!sendQueue.length||ended||watching)return;
       sending=true;
       const notes=sendQueue.splice(0,8);
       try{await api('notes',{session,seq:++serial,notes});}
@@ -130,12 +224,12 @@ export function liveJam(ui){
     }
     function modified(){
       drawSteps();
-      if(!online||!joined)return;
+      if(!online||!joined||watching)return;
       ++loopRevision;clearTimeout(changeId);
       const transmit=async()=>{
         const rev=loopRevision;
         try{await send('loop',{bar});}catch(e){if(!ended)setInfo('Loop not shared. '+e.message);}
-        if(!ended&&rev!==loopRevision){clearTimeout(changeId);changeId=setTimeout(transmit,140);}
+        if(!ended&&!watching&&rev!==loopRevision){clearTimeout(changeId);changeId=setTimeout(transmit,140);}
       };
       changeId=setTimeout(transmit,135);
     }
@@ -148,7 +242,7 @@ export function liveJam(ui){
       modified();
     }
     function hit(k){
-      if(ended)return;
+      if(ended||watching)return;
       if(ctx.state!=='running')ctx.resume().catch(()=>{});
       if(!prefs.sound){volume(true);mix.gain.value=.86;paintMute();}
       if(onPlay&&bank===startKit){onPlay();onPlay=null;unlock();}
@@ -195,12 +289,21 @@ export function liveJam(ui){
       b.onlostpointercapture=e=>fingers.delete(e.pointerId);
       pads.push(b);deck.append(b);
     }
-    kits.forEach(([name],i)=>instruments.append(button(name,()=>kit(i))));
+    kits.forEach(([name],i)=>instruments.append(button(name,async()=>{
+      if(i===bank||watching||role.disabled)return;
+      if(online){
+        if(!joined)return setInfo('Wait for the room connection.');
+        role.disabled=true;
+        try{await send('part',{part:i});}catch(e){return setInfo(e.message);}
+        finally{role.disabled=false;}
+      }
+      if(!ended){kit(i);renderStage();}
+    })));
     for(let i=0;i<16;i++){
       const b=button('',()=>put(i,selection,true));
       b.setAttribute('aria-label','Step '+(i+1));stepsRow.append(b);steps.push(b);
     }
-    kit(bank);
+    kit(bank);renderStage();
     const tick=()=>{
       if(ended||document.hidden)return;
       const time=now()-origin,d=period(),step=Math.floor(time/d);
@@ -212,9 +315,10 @@ export function liveJam(ui){
         if(delay < -58)continue;
         const at=ctx.currentTime+Math.max(0,delay)*.001;
         if(metronome&&pos%4===0)hear(pos===0?3:4,at,.36,true);
-        for(const k of bar[pos])hear(k,at,.78);
+        if(!watching)for(const k of bar[pos])hear(k,at,.78);
+        for(const bot of partners())for(const k of bot.bar[pos])hear(k,at,.52,false,bot.name);
         if(joined)for(const other of peers)if(other.name!==who&&!muted.has(other.name))
-          for(const k of other.bar?.[pos]||[])hear(k,at,.65);
+          for(const k of other.bar?.[pos]||[])hear(k,at,.65,false,other.name);
       }
       if(recording){
         const seconds=ctx.currentTime-recording.start;
@@ -254,7 +358,7 @@ export function liveJam(ui){
       if(playback)playback.stop();
       try{await ctx.resume();}catch{return setInfo('Tap a pad to start sound first.');}
       if(ended||recording||document.hidden)return;
-      recording={start:ctx.currentTime,notes:[]};rec.classList.add('rolling');
+      recording={start:ctx.currentTime,notes:[]};rec.classList.add('rolling');node.classList.add('capturing');
       rec.textContent='Stop 0:00';listen.disabled=download.disabled=true;
       setInfo('Recording instruments on this phone · 2 min max');
       if(online)send('record',{active:true}).catch(()=>{if(recording){finishTake();setInfo('Could not start a room recording. Rejoin Jam.');}});
@@ -283,7 +387,7 @@ export function liveJam(ui){
       if(!recording)return;
       const r=recording;recording=null;
       const seconds=Math.min(maxSeconds,Math.max(.14,ctx.currentTime-r.start));
-      rec.classList.remove('rolling');rec.textContent='Record';
+      rec.classList.remove('rolling');node.classList.remove('capturing');rec.textContent='Record';
       if(online&&!ended)send('record',{active:false}).catch(()=>{});
       const hits=r.notes.filter(n=>n[0]<seconds);
       if(!hits.length){setInfo('No notes yet. Tap Record, then play the pads.');refresh();return;}
@@ -299,24 +403,24 @@ export function liveJam(ui){
     }
     recordLine.append(rec,listen,download);
     guide.append(label,el('small','16 steps'));
-    const instructions=el('small','Slide across keys to play. Loop taps repeats your hits. Record replaces your last take. Only instruments are saved, never voices.','jamGuide');
-    node.append(strip,members,instruments,deck,controls,guide,stepsRow,section,recordLine,info,instructions);
-    if(!online)node.append(button('Play with friends',ui.crew,'teal'));
+    const instructions=el('small','Drag the camera or tap Close-up to follow a friend. Watch pauses your loop. Record replaces your last take. Instruments only, never voices.','jamGuide');
+    node.append(performanceView.view,strip,members,instruments,deck,dances,modeLine,recordLine,info,controls,guide,stepsRow,section,instructions);
+    if(!online)node.append(button('Play with friends',ui.crew,'teal findFriends'));
     function end(){
       if(ended)return;
-      ended=true;finishTake();clearInterval(timer);clearInterval(lease);clearTimeout(flushId);clearTimeout(changeId);
+      ended=true;performanceView.dispose();finishTake();clearInterval(timer);clearInterval(lease);clearTimeout(flushId);clearTimeout(changeId);
       sheet.removeEventListener('close',end);sheet.removeEventListener('replace',end);
       document.removeEventListener('visibilitychange',visibility);
       if(playback)playback.stop();mix.disconnect();compress.disconnect();
       if(online&&joined)send('leave').catch(()=>{});
       if(current?.end===end)current=null;
-      sheet.classList.remove('jamPage');ui.background(false);
+      sheet.classList.remove('jamPage','bigStage');ui.background(false);
     }
     function visibility(){
       if(document.hidden){finishTake();if(playback)playback.stop();}
       else if(ctx.state!=='running')ctx.resume().catch(()=>{});
     }
-    show('Jam studio','jam',node);
+    show('Riverlights Live','jam',node);
     sheet.classList.add('jamPage');ui.background(true);
     sheet.addEventListener('close',end);sheet.addEventListener('replace',end);
     document.addEventListener('visibilitychange',visibility);
@@ -325,9 +429,9 @@ export function liveJam(ui){
     const lease=online?setInterval(()=>{
       if(joined&&!document.hidden&&ui.connected())send('keep').catch(()=>{if(!ended)setStatus('Checking connection…');});
     },12000):null;
-    setInfo(online?'Play together. Tap Record to keep your mix.':'Choose a kit, or try Starter beat.');
+    setInfo(watching?'Choose a dance or cheer for the band.':online?'Play together. Record keeps the mix on this phone.':'Tap a pad or try Add band. Watch pauses your loop.');
     refresh();loading.then(()=>{refresh();if(latest&&!ended&&!recording)setInfo('Last take ready. Replay or save it as WAV.');});
-    if(online)send('join').then(()=>{
+    if(online)send('join',{part:watching?-1:bank}).then(()=>{
       if(ended){send('leave').catch(()=>{});return;}
       if(!joined&&state().room?.jam)roster(state().room);
     }).catch(e=>{if(!ended){sheet.close();tell(e.message);}});

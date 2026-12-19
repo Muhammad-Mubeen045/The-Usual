@@ -1,10 +1,11 @@
-# The Usual 0.5 • What you can actually play
+# The Usual 0.6 • What you can actually play
 
 The Android playtest and the web client share one game. The Unity folder contains a separate, earlier native prototype. Both can talk to the local server for the base activities. Unity does not support trips, prediction rounds or new social tools. Use a separate room for Unity. Use two copies of the web client or Android playtest for the full social feature set.
 
 | Activity | Android playtest and browser | Unity project |
 | --- | --- | --- |
 | Riverlights | 240 × 240 m festival district with nine stops, two solo rhythm games and a six-instrument hunt | No festival |
+| Live stage | Animated 3D performers, spectators, dance moves, camera controls and practice musicians. WebGL 2 required for the 3D scene | No live stage |
 | Jam | Solo or 2–6 private players. Six banks, eight sounds per bank, per-player loops, shared tempo and local WAV export | No Jam |
 | Trips | Three additional 64 × 64 m walkable destinations with 15 landmarks and guided routes. Coral Bay, Pine Pass and Ember Fort are fictional settings | No trips |
 | Music | Three instruments per trip. Solo or shared room composition, stage effects, saved notes, music postcards and souvenirs on the rooftop railing | No music editor |
@@ -55,3 +56,10 @@ A stylized preset cannot reproduce a face exactly. Lighting, head angle, hair co
 2. Connect two phones to the same server. Create one private room with two accounts. Use headphones. Join Jam on both. Record on the first while only the second plays. Verify the recording indicator on the second, play four drum hits, stop on the first and export to Downloads. Listen in another audio app. Confirm the four hits are audible with no room conversation.
 3. With a shared backing loop, test a tempo change, slide across keys and tap multiple fingers at once. Cut one connection during recording. Verify local playback, reconnection status and no permanent orphan loop. Background the app during a take, reopen, cancel Save WAV, then retry. Run a full two-minute take.
 4. Check all nine stops, verify the unlock after the sixth different instrument and test small screens in both orientations. Check a low-end device in Battery saver. Run Settings → Clear local data and confirm the in-app take disappears while saved files remain.
+
+## Stage and dance floor checks
+
+1. In practice, try every instrument. Watch the wrist and stick meet each surface. Play two keys with different fingers. Look for missed touches, elbows passing through shirts and hands missing the fretboard on the shortest and tallest avatars.
+2. In a three-device room have two musicians join first. The third player joins with Watch & dance. Listen through headphones. Check that both instruments reach the audience. Perform a Bhangra step, change to Clap and tap Encore. Confirm this is visible on both musicians’ screens.
+3. Start a repeating beat. Move to the audience and confirm that your part stops for everyone. Return to the stage and listen for your part to resume. Test the camera in portrait and landscape. Tap Expand on the floor, then Shrink to start a take. Record from the audience, stop and export. The WAV contains the instruments. It has no video or crowd sound.
+4. Try a six-seat room and repeat on a slower phone with Battery saver. Background for a minute. Watch for old players, dropped notes, delayed motions, heating and reconnect issues. The online server, Android touch latency and hardware performance need real-device trials before release.

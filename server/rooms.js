@@ -1,4 +1,4 @@
-import {patternOK,keyOK,emptyBar} from '../public/synth.js';
+import {patternOK,keyOK,emptyBar,kits} from '../public/synth.js';
 import {landing,tripAt,zone,tripStops,scoreSong,validTrack,emptySong} from '../public/trips.js';
 import {dealReads,chooseRead,readView,advanceRead} from '../public/instinct.js';
 import {Chess} from 'chess.js';
@@ -10,6 +10,7 @@ import {fail} from './accounts.js';
 import {deal,move,view} from '../public/bluff.js';
 import {pack,bound,seats,unpack,route,nextDrop,drops} from '../public/space.js';
 
+const partOK=n=>Number.isInteger(n)&&n>=-1&&n<kits.length; // -1 is the floor
 const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const code=()=>Array.from({length:8},()=>alphabet[randomInt(alphabet.length)]).join('');
 export function rooms(auth,notify,dispatch=()=>{}) {
@@ -24,11 +25,11 @@ export function rooms(auth,notify,dispatch=()=>{}) {
   function jamView(r,me){
     const playing=r.players.filter(p=>p.band);
     if(!playing.length)return null;
-    return {bpm:r.bpm,origin:r.beat,players:playing.map(p=>({name:p.name,rec:p.band.rec,...(me.band?{bar:p.band.bar}:{})}))};
+    return {bpm:r.bpm,origin:r.beat,players:playing.map(p=>({name:p.name,rec:p.band.rec,part:p.band.part,...(me.band?{bar:p.band.bar,dance:p.band.dance,cheer:p.band.cheer}:{})}))};
   }
   function hits(u,b){
     const r=membership.get(u.id),p=r?.players.find(v=>v.id===u.id);
-    if(!p?.band||b.session!==p.band.session)fail(403,'Join the jam first.');
+    if(!p?.band||p.band.part<0||b.session!==p.band.session)fail(403,'Join the jam first.');
     const now=Date.now();
     if(!Number.isSafeInteger(b.seq)||b.seq<=p.band.seq||!Array.isArray(b.notes)||!b.notes.length||b.notes.length>8||!b.notes.every(keyOK))
       fail(409,'Invalid or out-of-order notes.');
@@ -109,14 +110,25 @@ export function rooms(auth,notify,dispatch=()=>{}) {
         if(typeof b.session!=='string'||!/^([a-f0-9]{24})$/.test(b.session))fail(400,'Invalid session.');
         if(b.op==='join'){
           if(r.game||r.board||r.reads||r.race?.target)fail(409,'Finish your current game first.');
+          const part=b.part===undefined?0:b.part;
+          if(!partOK(part))fail(400,'Unknown part.');
           if(!r.players.some(v=>v.band)){r.beat=Date.now();r.bpm=108;}
-          p.band={keep:Date.now(),session:b.session,seq:0,when:Date.now(),credit:24,rec:false,bar:emptyBar()};
+          p.band={part,dance:'sway',cheer:null,keep:Date.now(),session:b.session,seq:0,when:Date.now(),credit:24,rec:false,bar:emptyBar()};
         }else{
           if(!p.band||p.band.session!==b.session)fail(409,'Jam closed.');
           if(b.op==='keep'){p.band.keep=Date.now();return;}
           if(b.op==='leave')delete p.band;
-          else if(b.op==='record'&&typeof b.active==='boolean')p.band.rec=b.active;
-          else if(b.op==='loop'&&patternOK(b.bar))p.band.bar=b.bar.map(a=>[...a]);
+          else if(b.op==='part'&&partOK(b.part)){
+            p.band.part=b.part;
+            if(b.part<0)p.band.bar=emptyBar();
+          }else if(b.op==='dance'&&p.band.part===-1&&['sway','bhangra','clap','bounce'].includes(b.dance)){
+            p.band.dance=b.dance;
+          }else if(b.op==='cheer'&&['love','encore','fire'].includes(b.cheer)){
+            const now=Date.now();
+            if(p.cheered&&now-p.cheered<1200)fail(429,'Wait a beat.');
+            p.cheered=now;p.band.cheer={kind:b.cheer,at:now};
+          }else if(b.op==='record'&&typeof b.active==='boolean')p.band.rec=b.active;
+          else if(b.op==='loop'&&p.band.part>=0&&patternOK(b.bar))p.band.bar=b.bar.map(a=>[...a]);
           else if(b.op==='tempo'&&p===r.players[0]&&Number.isInteger(b.bpm)&&b.bpm>=60&&b.bpm<=168){
             r.bpm=b.bpm;r.beat=Date.now()+350;
           }else fail(400,'Invalid jam setting.');

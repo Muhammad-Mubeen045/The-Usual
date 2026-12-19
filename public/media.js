@@ -1,7 +1,7 @@
 // A single-use job on the exact-origin message port provided by our Android shell.
 // The web build uses ordinary input and download controls.
 let port=null,job=null;
-window.addEventListener('message',e=>{
+if(typeof window!=='undefined')window.addEventListener('message',e=>{
   if(port||e.data!=='usual-media-v1'||!e.ports?.[0]||e.source&&e.source!==window)return;
   port=e.ports[0];
   port.onmessage=({data})=>{
