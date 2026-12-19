@@ -1,3 +1,4 @@
+import {river,riverUI} from './river.js';
 import {trips,tripAt,zone,patterns,emptySong,scoreSong,validTrack,storeTune,getTune} from './trips.js';
 import {record,rank,skills} from './challenge.js';
 import {unpack} from './space.js';
@@ -5,6 +6,7 @@ import {sequencer} from './melody.js';
 
 export function journey(ui){
   const {el,p,row,button,show,sheet,state,go,arrive,send,tell,tone,prefs,audio,backing,stop}=ui;
+  const festival=riverUI(ui,atlas,unpack);
   const band=sequencer(audio,prefs,backing),local={},passport=document.getElementById('trips');
   const live=document.getElementById('liveSong');
   const getTrip=()=>tripAt(unpack(state().me.x,state().me.y).z);
@@ -32,7 +34,8 @@ export function journey(ui){
   function atlas(){
     const {room,people,me}=state();
     const loc=zone(unpack(me.x,me.y).z);
-    const items=[el('small','THREE TRIPS   /   '+trips.filter(getTune).length+' SHOWS SAVED')];
+    const items=[el('small','FOUR TRIPS   /   '+trips.filter(getTune).length+' SHOWS SAVED')];
+    items.push(cover(river,()=>loc==='river'?festival.map():arrive('river'),festival.progress()));
     for(const t of trips){
       const names=room?people.filter(a=>a!==me&&zone(unpack(a.x,a.y).z)===t.id).map(a=>a.name):[];
       const info=names.length?'Here · '+names.join(' + '):(loc===t.id?'You are here   ·   ':getTune(t)?'✓   ':'')+t.game;
@@ -64,6 +67,7 @@ export function journey(ui){
   }
   function map(t=getTrip()){
     if(!t||t!==getTrip())return atlas();
+    if(t===river)return festival.map();
     const s=song(t),items=[cover(t,atlas,t.event+'   /   '+tracks(t)+' of 3 parts')];
     const map=el('div','','guide '+t.id);
     for(const site of t.sites){
@@ -138,7 +142,7 @@ export function journey(ui){
         button(next<0?'Walk to stage':'Next instrument',()=>path(t,next<0?3:next),'gold'),button('Trip map',()=>map(t)));
       tone(730,90,true);
     },'gold');
-    show(title,'studioMusic',el('small',t.title.toUpperCase()+'   /   PART '+(slot+1)+' OF 3'),p('Each column is one beat. Tap higher for a higher note. Tap again for silence.'),grid,controls,
+    show(title,'studioMusic',button('Play live · '+['Keys','Strings','Drums'][slot],()=>ui.openJam([2,4,0][slot]),'teal'),el('small',t.title.toUpperCase()+'   /   PART '+(slot+1)+' OF 3'),p('Each column is one beat. Tap higher for a higher note. Tap again for silence.'),grid,controls,
       p(original?'Recording will replace '+(s.by[slot]||'the previous player')+'’s part.':'Try the starting pattern or make your own.'),commit,button('Trip map',()=>map(t)));
   }
   function stage(t){
@@ -153,10 +157,11 @@ export function journey(ui){
     for(let k=0;k<3;k++)items.push(button((s.notes[k]?'✓  ':'')+t.spots[k]+(s.by[k]?' · '+s.by[k]:''),()=>path(t,k)));
     if(!ready)items.unshift(button('Find next instrument',()=>path(t,s.notes.findIndex(v=>!v)),'gold'));
     items.push(button('Trip map',()=>map(t)));
-    show(t.spots[3],'stage',...items);
+    show(t.spots[3],'stage',button('Open Jam studio',()=>ui.openJam(0),'teal'),...items);
   }
   function use(site){
     const t=getTrip();if(!t)return;
+    if(t===river)return festival.use(site);
     const k=site?.index;
     if(k===4)return skills(t,ui,()=>map(t));
     if(k===3)return stage(t);
@@ -166,7 +171,7 @@ export function journey(ui){
   function frame(me){
     if(!me.concert&&!playing&&!live.hidden)live.hidden=true;
     me.keepsakes=keepsakes;me.trail=trail;
-    const t=getTrip(),{room}=state(),s=t&&song(t);
+    const t=getTrip(),{room}=state(),s=t&&t!==river&&song(t);
     const elapsed=s?.show?Date.now()+(room?offset:0)-s.show:Infinity;
     const active=t&&elapsed>=-500&&elapsed<20000;
     me.musicNotes=s?.notes;me.songTime=Number.isFinite(elapsed)?elapsed:0;

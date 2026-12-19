@@ -23,7 +23,7 @@ export const blocks=[
 ];
 export const raceTrack=[[52,190],[66,166],[83,155],[83,97],[26,96],[0,96],[-53,96],[-83,96],[-83,165],[-13,166],[37,166],[52,190]];
 export function walkable(x,z){
-  const trip=tripAt(z),limit=trip?32:99,center=trip?.z??132;
+  const trip=tripAt(z),limit=trip?.limit??(trip?32:99),center=trip?.z??132;
   x=Math.max(-limit,Math.min(limit,x));z=Math.max(center-limit,Math.min(center+limit,z));
   for(const [u,v,w,d] of trip?.blocks??blocks){
     const dx=x-u,dz=z-v,ax=w-Math.abs(dx),az=d-Math.abs(dz);

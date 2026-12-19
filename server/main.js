@@ -7,7 +7,7 @@ import {accounts,fail} from './accounts.js';
 import {rooms} from './rooms.js';
 
 const dir=fileURLToPath(new URL('../public/',import.meta.url));
-const assets=['trips.js','instinct.js','journey.js','resorts.js','challenge.js','journey.css','melody.js','predict.js','market.wav','replay.js','apartment.js','play.js','styleData.js','landmarks.js','weights.js','chess.js','avatar.js','hood.js','boards.js','life.js','district.js','social.js','activities.js','update.css','three.js','threeCore.js','roof3d.js','index.html','ui.css','art.js','app.js','bluff.js','space.js','arcade.html','arcade.js','arcade.css','roof.webp','privacy.html','icon.svg'];
+const assets=['studio.css','media.js','jam.js','synth.js','river.js','riverArt.js','trips.js','instinct.js','journey.js','resorts.js','challenge.js','journey.css','melody.js','predict.js','market.wav','replay.js','apartment.js','play.js','styleData.js','landmarks.js','weights.js','chess.js','avatar.js','hood.js','boards.js','life.js','district.js','social.js','activities.js','update.css','three.js','threeCore.js','roof3d.js','index.html','ui.css','art.js','app.js','bluff.js','space.js','arcade.html','arcade.js','arcade.css','roof.webp','privacy.html','icon.svg'];
 const types={'.wav':'audio/wav','.js':'text/javascript','.css':'text/css','.html':'text/html','.webp':'image/webp','.svg':'image/svg+xml'};
 const originPattern=/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 export function makeServer({file=':memory:',origin,proxy=false}) {
@@ -41,6 +41,9 @@ export function makeServer({file=':memory:',origin,proxy=false}) {
     if(!s)return;
     if(s.res.writableLength>128*1024){closeStream(id);return;}
     s.res.write('data: '+JSON.stringify(world.state(id))+'\n\n');
+  },(id,hit)=>{
+    const s=streams.get(id);
+    if(s&&s.res.writableLength<32768)s.res.write('event: notes\ndata: '+JSON.stringify(hit)+'\n\n');
   });
   const timer=setInterval(()=>{
     for(const [id,s] of streams) {
@@ -108,6 +111,10 @@ export function makeServer({file=':memory:',origin,proxy=false}) {
         setCookie(key);return reply(200,{name:u.name,recovery:u.recovery,room:world.state(u.id)});
       }
       if(!user||auth.find(token)?.id!==user.id)fail(401,'Sign in again.');
+      if(action==='notes'){
+        limit('notes:'+user.id,920);
+        world.hits(user,b);return reply(200,{ok:true});
+      }
       limit('player:'+user.id,900);
       if(action==='logout'||action==='delete'){
         if(action==='delete'){
@@ -127,7 +134,8 @@ export function makeServer({file=':memory:',origin,proxy=false}) {
         if(b.op==='block')world.leave(user.id);
         return reply(200,data);
       }
-      if(action!=='walk')limit('actions:'+user.id,100);
+      if(action==='jam')limit('jam:'+user.id,180);
+      else if(action!=='walk')limit('actions:'+user.id,100);
       if(['chat','join','create','report','wave','compose','perform','read'].includes(action))limit(action+':'+user.id,action==='chat'?30:15);
       world.act(user,action,b);
       reply(200,{ok:true});

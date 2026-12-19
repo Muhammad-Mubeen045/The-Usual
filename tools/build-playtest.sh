@@ -16,7 +16,7 @@ python3 - "$tmp" <<'PY'
 from pathlib import Path
 from sys import argv
 manifest=Path('android/app/src/main/AndroidManifest.xml').read_text()
-manifest=manifest.replace('<manifest ', '<manifest package="pk.theusual.game.explore.playtest" android:versionName="0.4.0" android:versionCode="4" ')
+manifest=manifest.replace('<manifest ', '<manifest package="pk.theusual.game.explore.playtest" android:versionName="0.5.0" android:versionCode="5" ')
 manifest=manifest.replace('<application ', '<application android:debuggable="false" android:networkSecurityConfig="@xml/local_test" ')
 manifest=manifest.replace('android:label="The Usual"', 'android:label="The Usual 3D"')
 Path(argv[1],'AndroidManifest.xml').write_text(manifest)
@@ -41,6 +41,6 @@ if [[ ! -f "$key" ]]; then
   keytool -genkeypair -storetype PKCS12 -keystore "$key" -alias playtest \
     -storepass:file private/test.pass -keyalg RSA -keysize 3072 -validity 730 -dname 'CN=The Usual Local Playtest'
 fi
-"$tools/apksigner" sign --ks "$key" --ks-pass file:private/test.pass --out "$out/The_Usual_0.4.apk" "$tmp/aligned.apk"
-"$tools/apksigner" verify --verbose "$out/The_Usual_0.4.apk"
-"$tools/zipalign" -c 4 "$out/The_Usual_0.4.apk"
+"$tools/apksigner" sign --ks "$key" --ks-pass file:private/test.pass --out "$out/The_Usual_0.5.apk" "$tmp/aligned.apk"
+"$tools/apksigner" verify --verbose "$out/The_Usual_0.5.apk"
+"$tools/zipalign" -c 4 "$out/The_Usual_0.5.apk"

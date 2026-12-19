@@ -1,3 +1,4 @@
+import {patternOK,keyOK,emptyBar} from '../public/synth.js';
 import {landing,tripAt,zone,tripStops,scoreSong,validTrack,emptySong} from '../public/trips.js';
 import {dealReads,chooseRead,readView,advanceRead} from '../public/instinct.js';
 import {Chess} from 'chess.js';
@@ -11,7 +12,7 @@ import {pack,bound,seats,unpack,route,nextDrop,drops} from '../public/space.js';
 
 const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const code=()=>Array.from({length:8},()=>alphabet[randomInt(alphabet.length)]).join('');
-export function rooms(auth,notify) {
+export function rooms(auth,notify,dispatch=()=>{}) {
   const invited=new Map(), membership=new Map();
   function rotate(room) {
     invited.delete(room.code);
@@ -20,6 +21,22 @@ export function rooms(auth,notify) {
     invited.set(room.code,room);
   }
   function send(r) { for(const p of r.players) notify(p.id); }
+  function jamView(r,me){
+    const playing=r.players.filter(p=>p.band);
+    if(!playing.length)return null;
+    return {bpm:r.bpm,origin:r.beat,players:playing.map(p=>({name:p.name,rec:p.band.rec,...(me.band?{bar:p.band.bar}:{})}))};
+  }
+  function hits(u,b){
+    const r=membership.get(u.id),p=r?.players.find(v=>v.id===u.id);
+    if(!p?.band||b.session!==p.band.session)fail(403,'Join the jam first.');
+    const now=Date.now();
+    if(!Number.isSafeInteger(b.seq)||b.seq<=p.band.seq||!Array.isArray(b.notes)||!b.notes.length||b.notes.length>8||!b.notes.every(keyOK))
+      fail(409,'Invalid or out-of-order notes.');
+    const credit=Math.min(24,p.band.credit+Math.max(0,now-p.band.when)*.024);
+    if(credit<b.notes.length)fail(429,'Play a little slower.');
+    p.band.credit=credit-b.notes.length;p.band.seq=b.seq;p.band.when=now;p.last=now;
+    for(const v of r.players)if(v!==p&&v.band)dispatch(v.id,{from:p.name,notes:b.notes,at:now});
+  }
   function enter(r,u) {
     const seat=seats.findIndex((_,i)=>!r.players.some(p=>p.seat===i));
     const [x,y]=seats[seat];
@@ -51,7 +68,7 @@ export function rooms(auth,notify) {
     const host=r.players[0]===me;
     const offer=me.offer?.until>Date.now()&&r.players.some(v=>v.id===me.offer.source)?{id:me.offer.id,from:me.offer.from}:null;
     return {
-      host,offer,reads:readView(r.reads,me.name),songs:r.songs,serverTime:Date.now(), code:host?r.code:null, until:host?r.until:null,
+      host,offer,jam:jamView(r,me),reads:readView(r.reads,me.name),songs:r.songs,serverTime:Date.now(), code:host?r.code:null, until:host?r.until:null,
       players:r.players.map(({name,x,y,seat,look,wave,avatar,ride,pose,posed,lastTrip})=>({name,x,y,seat,look,wave,avatar,ride,pose,posed,lastTrip})),
       chat:r.chat.map(({id,name,text})=>({id,name,text})),notice:r.notice,
       board:publicBoard(r.board,me.name),race:r.race||null,
@@ -85,7 +102,27 @@ export function rooms(auth,notify) {
     if(['start','rotate','remove','end','race','board','read','advance'].includes(action)&&p!==r.players[0])
       fail(403,'Only the host can do that.');
     if(r.reads&&['start','board','race'].includes(action))fail(409,'Close the prediction game first.');
+    if(['read','race','start','board','perform'].includes(action)&&r.players.some(v=>v.band))
+      fail(409,'Let the musicians close Jam first.');
     switch(action) {
+      case 'jam':{
+        if(typeof b.session!=='string'||!/^([a-f0-9]{24})$/.test(b.session))fail(400,'Invalid session.');
+        if(b.op==='join'){
+          if(r.game||r.board||r.reads||r.race?.target)fail(409,'Finish your current game first.');
+          if(!r.players.some(v=>v.band)){r.beat=Date.now();r.bpm=108;}
+          p.band={keep:Date.now(),session:b.session,seq:0,when:Date.now(),credit:24,rec:false,bar:emptyBar()};
+        }else{
+          if(!p.band||p.band.session!==b.session)fail(409,'Jam closed.');
+          if(b.op==='keep'){p.band.keep=Date.now();return;}
+          if(b.op==='leave')delete p.band;
+          else if(b.op==='record'&&typeof b.active==='boolean')p.band.rec=b.active;
+          else if(b.op==='loop'&&patternOK(b.bar))p.band.bar=b.bar.map(a=>[...a]);
+          else if(b.op==='tempo'&&p===r.players[0]&&Number.isInteger(b.bpm)&&b.bpm>=60&&b.bpm<=168){
+            r.bpm=b.bpm;r.beat=Date.now()+350;
+          }else fail(400,'Invalid jam setting.');
+        }
+        break;
+      }
       case 'read':{
         if(r.reads||r.board||r.game||r.race?.target||r.players.length<2)fail(409,'Need two friends and an open table.');
         r.reads=dealReads(r.players.map(v=>v.name),randomInt,randomUUID());break;
@@ -94,7 +131,7 @@ export function rooms(auth,notify) {
       case 'advance':if(!advanceRead(r.reads,b))fail(409,'Wait for everyone to answer.');break;
       case 'compose':case 'perform':{
         const loc=unpack(p.x,p.y),trip=tripAt(loc.z);
-        if(!trip||trip.id!==b.trip||r.game||r.board||r.reads)fail(409,'Visit the instrument between rounds.');
+        if(!trip||trip.id==='river'||trip.id!==b.trip||r.game||r.board||r.reads)fail(409,'Visit the instrument between rounds.');
         const slot=action==='compose'?b.slot:3;
         const site=trip.sites[slot];
         if(!Number.isInteger(slot)||slot<0||slot>3||Math.hypot(loc.x-site.x,loc.z-site.z)>4.9)fail(409,'Move closer to this station.');
@@ -221,6 +258,7 @@ export function rooms(auth,notify) {
   function tick(connected) {
     for(const [id,r] of membership){
       const p=r.players.find(p=>p.id===id);
+      if(p.band&&Date.now()-p.band.keep>45000){delete p.band;send(r);}
       if(connected.has(id))p.last=Date.now();
       else if(Date.now()-p.last>60000)leave(id);
     }
@@ -233,5 +271,5 @@ export function rooms(auth,notify) {
     const p=membership.get(id)?.players.find(a=>a.id===id);
     return p?{x:p.x,y:p.y}:null;
   }
-  return {act,state,leave,tick,touch,position};
+  return {act,state,leave,tick,touch,position,hits};
 }

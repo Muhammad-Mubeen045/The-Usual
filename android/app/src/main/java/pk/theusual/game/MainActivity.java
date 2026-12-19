@@ -13,6 +13,13 @@ import android.webkit.*;
 import android.widget.FrameLayout;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -20,6 +27,13 @@ public final class MainActivity extends Activity {
     private static final String ASSETS = "appassets.androidplatform.net";
     private static final String HOME = "https://" + ASSETS + "/";
     private static final int PICK_IMAGE = 40;
+    private static final int PORTRAIT=41, SAVE_MUSIC=42;
+    private static final int MAX_WAV=44+24000*2*120;
+    private WebMessagePort port;
+    private ByteArrayOutputStream upload;
+    private int expected;
+    private byte[] pendingWav;
+    private boolean picking, writing;
     private WebView browser;
     private boolean development, showingError;
     private String onlineHost;
@@ -50,6 +64,91 @@ public final class MainActivity extends Activity {
         try {
             return new WebResourceResponse(type,"UTF-8",200,"OK",headers,getAssets().open(path.substring(1)));
         } catch(IOException e) { return forbidden(); }
+    }
+    // The message channel is transferred to the exact trusted main origin only.
+    // The page never provides a destination path or receives a provider URI.
+    private void releasePort(){
+        if(port!=null)try{port.close();}catch(IllegalStateException ignored){}
+        upload=null;port=null;
+    }
+    private void answer(WebMessagePort target,String reply){
+        if(target!=null&&target==port)try{target.postMessage(new WebMessage(reply));}catch(IllegalStateException ignored){}
+    }
+    private void attach(WebView view,String url){
+        Uri uri=Uri.parse(url);
+        if(!allowed(uri)||!"/".equals(uri.getPath())||!url.equals(view.getUrl())||port!=null)return;
+        WebMessagePort[] channels=view.createWebMessageChannel();
+        port=channels[0];
+        final WebMessagePort endpoint=port;
+        port.setWebMessageCallback(new WebMessagePort.WebMessageCallback(){
+            @Override public void onMessage(WebMessagePort source,WebMessage msg){
+                if(endpoint!=port)return;
+                source=endpoint;
+                String text=msg.getData();
+                if(text==null||text.length()>49160||pendingWav!=null||picking||writing){
+                    answer(source,"error:Phone picker is busy.");return;
+                }
+                try{
+                    if("photo".equals(text)&&upload==null){
+                        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("image/*");
+                        picking=true;startActivityForResult(pick,PORTRAIT);return;
+                    }
+                    if(text.startsWith("wav:")){
+                        int count=Integer.parseInt(text.substring(4));
+                        if(count<46||count>MAX_WAV||count%2!=0)throw new IllegalArgumentException();
+                        expected=count;upload=new ByteArrayOutputStream(count);answer(source,"ready");return;
+                    }
+                    if(text.startsWith("pcm:")&&upload!=null){
+                        byte[] bytes=Base64.decode(text.substring(4),Base64.NO_WRAP);
+                        if(bytes.length==0||upload.size()+bytes.length>expected)throw new IllegalArgumentException();
+                        upload.write(bytes,0,bytes.length);answer(source,"ready");return;
+                    }
+                    if("finish".equals(text)&&upload!=null&&upload.size()==expected){
+                        byte[] song=upload.toByteArray();upload=null;
+                        ByteBuffer h=ByteBuffer.wrap(song).order(ByteOrder.LITTLE_ENDIAN);
+                        if(h.getInt(0)!=0x46464952||h.getInt(4)!=expected-8||h.getInt(8)!=0x45564157
+                            ||h.getInt(12)!=0x20746d66||h.getInt(16)!=16||h.getShort(20)!=1||h.getShort(22)!=1
+                            ||h.getInt(24)!=24000||h.getInt(28)!=48000||h.getShort(32)!=2||h.getShort(34)!=16
+                            ||h.getInt(36)!=0x61746164||h.getInt(40)!=expected-44)throw new IllegalArgumentException();
+                        Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        save.addCategory(Intent.CATEGORY_OPENABLE);save.setType("audio/wav");
+                        save.putExtra(Intent.EXTRA_TITLE,"The-Usual-"+System.currentTimeMillis()+".wav");
+                        pendingWav=song;startActivityForResult(save,SAVE_MUSIC);return;
+                    }
+                    throw new IllegalArgumentException();
+                }catch(RuntimeException ex){
+                    picking=false;pendingWav=null;upload=null;answer(source,"error:Cannot open this file. Try again.");
+                }
+            }
+        });
+        Uri origin=Uri.parse(uri.getScheme()+"://"+uri.getEncodedAuthority());
+        view.postWebMessage(new WebMessage("usual-media-v1",new WebMessagePort[]{channels[1]}),origin);
+    }
+    private void portrait(WebMessagePort target,Uri uri){
+        new Thread(()->{
+            Bitmap bmp=null;
+            try{
+                ImageDecoder.Source input=ImageDecoder.createSource(getContentResolver(),uri);
+                bmp=ImageDecoder.decodeBitmap(input,(decoder,info,src)->{
+                    int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                    if(w<=0||h<=0||w>16000||h>16000||(long)w*h>80000000L)throw new IllegalArgumentException();
+                    double ratio=Math.min(1.0,1280.0/Math.max(w,h));
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    decoder.setTargetSize(Math.max(1,(int)(ratio*w)),Math.max(1,(int)(ratio*h)));
+                });
+                ByteArrayOutputStream data=new ByteArrayOutputStream();
+                if(!bmp.compress(Bitmap.CompressFormat.JPEG,92,data))throw new IOException();
+                String encoded=Base64.encodeToString(data.toByteArray(),Base64.NO_WRAP);
+                runOnUiThread(()->{
+                    picking=false;
+                    for(int i=0;i<encoded.length();i+=32768)answer(target,"jpg:"+encoded.substring(i,Math.min(i+32768,encoded.length())));
+                    answer(target,"done");
+                });
+            }catch(Exception|OutOfMemoryError ex){
+                runOnUiThread(()->{picking=false;answer(target,"error:Choose a smaller, clear portrait.");});
+            }finally{if(bmp!=null)bmp.recycle();}
+        },"usual-image").start();
     }
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -84,6 +183,8 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(browser,false);
         WebView.setWebContentsDebuggingEnabled(false);
         browser.setWebViewClient(new WebViewClient(){
+            @Override public void onPageStarted(WebView v,String url,Bitmap icon){releasePort();}
+            @Override public void onPageFinished(WebView v,String url){attach(v,url);}
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
                 return !request.isForMainFrame() || !allowed(request.getUrl());
             }
@@ -124,8 +225,29 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
-        if(code!=PICK_IMAGE||selection==null)return;
         Uri uri=result==RESULT_OK && data!=null?data.getData():null;
+        if(uri!=null&&!"content".equals(uri.getScheme()))uri=null;
+        final WebMessagePort target=port;
+        if(code==PORTRAIT){
+            if(uri==null||!picking){picking=false;answer(target,"cancel");return;}
+            portrait(target,uri);return;
+        }
+        if(code==SAVE_MUSIC){
+            final byte[] wav=pendingWav;pendingWav=null;
+            if(uri==null||wav==null){answer(target,"cancel");return;}
+            final Uri dest=uri;writing=true;
+            new Thread(()->{
+                boolean ok=true;
+                try(OutputStream out=getContentResolver().openOutputStream(dest,"wt")){
+                    if(out==null)throw new IOException();
+                    out.write(wav);out.flush();
+                }catch(Exception ex){ok=false;}
+                final String status=ok?"saved":"error:Could not write the song. Pick a different folder.";
+                runOnUiThread(()->{writing=false;answer(target,status);});
+            },"usual-wav").start();
+            return;
+        }
+        if(code!=PICK_IMAGE||selection==null)return;
         selection.onReceiveValue(uri!=null && "content".equals(uri.getScheme())?new Uri[]{uri}:null);
         selection=null;
     }
@@ -137,6 +259,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){browser.onPause();CookieManager.getInstance().flush();super.onPause();}
     @Override protected void onResume(){super.onResume();browser.onResume();}
     @Override protected void onDestroy(){
+        releasePort();pendingWav=null;
         if(selection!=null)selection.onReceiveValue(null);
         ((FrameLayout)browser.getParent()).removeView(browser);
         browser.destroy();super.onDestroy();

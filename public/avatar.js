@@ -1,3 +1,4 @@
+import {nativePhoto} from './media.js';
 import {palettes,clamp} from './space.js';
 import * as T from './three.js';
 
@@ -35,7 +36,7 @@ export async function fromPhoto(file,base){
   const c=canvas.getContext('2d',{willReadFrequently:true});
   c.drawImage(pic,0,0,canvas.width,canvas.height);pic.close();
   try{
-    const api=await (ready??=load());
+    const api=await (ready??=load().catch(e=>{ready=null;throw e;}));
     const found=await api.detectAllFaces(canvas,new api.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.35})).withFaceLandmarks(true);
     if(found.length!==1)throw Error(found.length?'Use a photo with only you in it.':'No clear face found. Use a well-lit front-facing selfie.');
     const pts=found[0].landmarks.positions;
@@ -136,10 +137,43 @@ export function rig(look,value){
 
 export function studio({el,p,row,button,show,sheet,prefs,submit,tell,reset}){
   let look=prefs.look,draft=valid(prefs.avatar)?{...prefs.avatar}:defaults(look),angle=0,live=true,serial=0;
-  const canvas=el('canvas','','mirror'),status=p('Use a front-facing selfie. Face measurements stay on this device. The photo is discarded after processing.');
+  const canvas=el('canvas','','mirror'),status=p('Choose a clear front-facing photo. Your 3D character is created on this device. Only the edited look is saved.');
   const controls=el('div','','custom'),buttons=el('div','','studioButtons'),upload=el('input');
   upload.type='file';upload.accept='image/jpeg,image/png,image/webp';upload.hidden=true;upload.id='selfie';
-  const choose=button('Create from selfie',()=>upload.click(),'teal');
+  const choose=button('Choose photo',async()=>{
+    try{
+      const task=nativePhoto();
+      if(!task){upload.click();return;}
+      const chosen=await task;if(live&&chosen)await generate(chosen);
+    }catch(e){status.textContent=e.message;}
+  },'teal');
+  const portrait=el('canvas','','portraitCrop'),crop=el('div','','portraitTools');
+  portrait.width=portrait.height=360;portrait.hidden=true;crop.hidden=true;
+  let picture=null,scale=1,px=0,py=0,drag;
+  const zoom=el('input');zoom.type='range';zoom.min='1';zoom.max='5';zoom.value='1';zoom.step='.05';zoom.setAttribute('aria-label','Zoom photo');
+  const surface=portrait.getContext('2d');
+  function drawCrop(){
+    if(!picture)return;
+    scale=Math.max(360/picture.width,360/picture.height)*Number(zoom.value);
+    px=clamp(px,360-picture.width*scale,0);py=clamp(py,360-picture.height*scale,0);
+    surface.drawImage(picture,px,py,picture.width*scale,picture.height*scale);
+  }
+  zoom.oninput=()=>{
+    if(!picture)return;
+    const k=Math.max(360/picture.width,360/picture.height)*Number(zoom.value)/scale;
+    px=180-(180-px)*k;py=180-(180-py)*k;drawCrop();
+  };
+  portrait.onpointerdown=e=>{drag=[e.clientX,e.clientY,px,py];portrait.setPointerCapture(e.pointerId);};
+  portrait.onpointermove=e=>{
+    if(!drag||!portrait.hasPointerCapture(e.pointerId))return;
+    px=drag[2]+(e.clientX-drag[0])*360/portrait.clientWidth;py=drag[3]+(e.clientY-drag[1])*360/portrait.clientHeight;drawCrop();
+  };
+  function discard(){
+    picture?.close();picture=null;crop.hidden=portrait.hidden=true;surface.clearRect(0,0,360,360);
+  }
+  const retry=button('Make from crop',()=>portrait.toBlob(blob=>generate(blob,true),'image/jpeg',.96),'teal');
+  crop.append(portrait,el('small','Drag to centre one face and adjust the zoom.'),zoom,retry,button('Discard photo',()=>{discard();status.textContent='Edit your look or choose another photo.';}));
+
   const ok=button('Wear this look',async()=>{if(await submit(look,{...draft},share.checked))sheet.close();},'gold');
   const share=el('input');share.type='checkbox';share.checked=prefs.shareStyle===true;share.disabled=!prefs.signedIn;
   const consent=el('label','','shareStyle');consent.append(share,prefs.signedIn?' Share my style with this account’s rooms':' Private on this device · Sign in to share a look');
@@ -199,26 +233,41 @@ export function studio({el,p,row,button,show,sheet,prefs,submit,tell,reset}){
     draft=a;angle=0;rebuild();sheet.scrollTop=0;
     status.textContent='Code loaded. Pick a jacket colour and tap Wear this look.';
   });
-  upload.onchange=async()=>{
-    const f=upload.files[0];upload.value='';if(!f)return;
+  upload.onchange=()=>{const f=upload.files[0];upload.value='';if(f)generate(f);};
+  async function generate(f,cropped=false){
+    if(!live||!f)return;
+    if(!cropped)discard();
     const id=++serial;
-    choose.disabled=ok.disabled=true;status.textContent='Finding your features on this device…';
+    choose.disabled=ok.disabled=retry.disabled=true;
+    status.textContent='Creating your character on this device…';sheet.scrollTop=0;
+    await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
     try{
       const result=await fromPhoto(f,draft);
       if(!live||serial!==id)return;
-      draft=result;angle=0;rebuild();status.textContent='Your 3D look is ready. Adjust the hair, colours and face below, then tap Wear this look.';
-    }catch(e){status.textContent=/^(Pick |Use |Move |No clear)/.test(e.message)?e.message:'Unable to read this picture. Try a different JPG or edit manually.';}
-    finally{choose.disabled=ok.disabled=false;}
+      discard();draft=result;angle=0;rebuild();status.textContent='Your 3D look is ready. Adjust the hair, colours and face below, then tap Wear this look.';
+    }catch(e){
+      if(!live)return;
+      status.textContent=/^(Pick |Use |Move |No clear)/.test(e.message)?e.message:'Unable to read this picture. Try a different JPG or edit manually.';
+      if(!cropped&&f.size<=10*1024*1024&&/^(Use |Move |No clear)/.test(e.message)){
+        try{
+          const image=await createImageBitmap(f,{imageOrientation:'from-image'});
+          if(!live){image.close();return;}
+          picture=image;zoom.value='1';scale=Math.max(360/picture.width,360/picture.height);
+          px=180-picture.width*scale/2;py=180-picture.height*scale/2;drawCrop();
+          crop.hidden=portrait.hidden=false;
+        }catch{}
+      }
+    }finally{choose.disabled=ok.disabled=retry.disabled=false;}
   };
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);};
   canvas.onpointermove=e=>{if(!canvas.hasPointerCapture(e.pointerId)||!model)return;angle+=e.movementX*.024;model.rotation.y=angle;renderer.render(scene,camera);};
   buttons.append(choose,ok);
   const front=el('div','','front');front.append(canvas,buttons);
   sheet.classList.add('studio');
-  show('My character','style',front,upload,status,consent,controls,p('Transfer between practice, a connected profile and Unity. The code contains your style choices except jacket colour.'),code,apply,button('Remove saved character',async()=>{await reset();sheet.close();},'danger'));
+  show('Photo avatar','style',front,upload,status,crop,consent,controls,p('Transfer between practice, a connected profile and Unity. The code contains your style choices except jacket colour.'),code,apply,button('Remove saved character',async()=>{await reset();sheet.close();},'danger'));
   function dispose(){
     sheet.removeEventListener('close',dispose);sheet.removeEventListener('replace',dispose);
-    live=false;sheet.classList.remove('studio');clean();mat?.dispose();
+    live=false;discard();sheet.classList.remove('studio');clean();mat?.dispose();
     for(const g of Object.values(geometry||{}))g.dispose();
     renderer?.dispose();renderer?.forceContextLoss();
   }

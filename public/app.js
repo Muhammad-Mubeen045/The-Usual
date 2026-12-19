@@ -1,3 +1,5 @@
+import {liveJam,forgetTakes} from './jam.js';
+import {river} from './river.js';
 import {landing,tripAt,zone,tripStops,trips} from './trips.js';
 import {journey} from './journey.js';
 import {prediction} from './predict.js';
@@ -56,11 +58,11 @@ function save(){
   $('sound').replaceChildren(icon(prefs.sound?'sound':'muted'));
 }
 save();
-let audio;
+let audio,studioActive=false;
 const playerMusic=new Audio();
 playerMusic.preload='none';playerMusic.loop=true;playerMusic.volume=.25;
 function music(){
-  if(!prefs.music||!prefs.sound||document.hidden){playerMusic.pause();return;}
+  if(studioActive||!prefs.music||!prefs.sound||document.hidden){playerMusic.pause();return;}
   if(!playerMusic.src)playerMusic.src='/market.wav';
   if(playerMusic.paused)playerMusic.play().catch(()=>{});
 }
@@ -76,11 +78,15 @@ function tone(freq=480,ms=60,strong=false){
   vol.gain.setValueAtTime(.052,t);vol.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);
   osc.start(t);osc.stop(t+ms/1000);
 }
+function wakeAudio(){
+  if(window.AudioContext&&!audio)audio=new AudioContext({latencyHint:'interactive'});
+  if(audio?.state==='suspended')audio.resume().catch(()=>{});
+  return audio;
+}
 window.addEventListener('pointerdown',()=>{
   if(prefs.music&&playerMusic.paused)music();
-  if(window.AudioContext&&!audio)audio=new AudioContext();
-  if(audio?.state==='suspended')audio.resume().catch(()=>{});
-},{passive:true});
+  wakeAudio();
+},{passive:true,capture:true});
 $('sound').onclick=()=>{prefs.sound=!prefs.sound;travel.stop();save();music();tone();tell(prefs.sound?'Sound on':'Sound off');};
 
 let solo=null;
@@ -243,9 +249,9 @@ function map(){
     pin.style.left=(pos.x+15)/30*100+'%';pin.style.top=(pos.z+12)/24*100+'%';
     pin.style.background=person===me?'#ffe189':palettes[person.look];pin.title=person.name;plan.append(pin);
   }
-  show('Explore the roof','map',button('Explore neighbourhood',townMap,'gold'),plan,p('You are the gold dot. Tap a place to walk there. Drag the view to look around and pinch to zoom.'),...choices);
+  show('Explore the roof','map',button('Explore neighbourhood',townMap,'gold'),button('Riverlights · Music festival',()=>arrive('river'),'teal'),plan,p('You are the gold dot. Tap a place to walk there. Drag the view to look around and pinch to zoom.'),...choices);
 }
-canvas.addEventListener('visit',e=>{const s=[...sites,...places,...trips.flatMap(t=>t.sites)].find(v=>v.id===e.detail);if(s)go(s);});
+canvas.addEventListener('visit',e=>{const s=[...sites,...places,...river.sites,...trips.flatMap(t=>t.sites)].find(v=>v.id===e.detail);if(s)go(s);});
 const town=()=>inTown(position(me).z);
 function pose(kind,person=me){
   person.pose=kind;person.poseUntil=performance.now()+(kind==='jump'?700:kind==='sit'?45000:4800);
@@ -285,7 +291,7 @@ function townMap(){
     const dot=el('span');dot.style.left=(50+pos.x/2)+'%';dot.style.top=(pos.z-32)/2+'%';
     dot.style.background=a===me?'#ffdb69':palettes[a.look];plan.append(dot);
   }
-  show('The neighbourhood','town',button(town()?'Return to rooftop':'Visit Market Square',()=>arrive(town()?'terrace':'square'),'gold'),plan,
+  show('The neighbourhood','town',button(town()?'Return to rooftop':'Visit Market Square',()=>arrive(town()?'terrace':'square'),'gold'),button('Riverlights · Music festival',()=>arrive('river'),'teal'),plan,
     p('Tap a number for a quick ride. On the street, tap a sign to walk to it.'),options);
 }
 async function ride(n){
@@ -370,7 +376,7 @@ function frame(now){
       const b=unpack(a.tx,a.ty);dx=b.x-at.x;dz=b.z-at.z;
     }
     const mag=Math.hypot(dx,dz),direct=a===me&&!goal;
-    const speed=inTown(at.z)?[6.4,10.6,16.5,19.5][a.ride||0]:4.35;
+    const speed=tripAt(at.z)===river?11:inTown(at.z)?[6.4,10.6,16.5,19.5][a.ride||0]:4.35;
     const step=direct?dt*speed*Math.min(mag,1):Math.min(mag,dt*(a===me?speed:Math.max(6,speed*1.3)));
     a.walking=mag>(direct?.084:.001);
     if(a.walking){
@@ -473,12 +479,12 @@ async function send(action,body={}){
 function syncRoom(next){
   const old=room;
   if(!next){
-    reads.sync(null);boards.sync(null);
+    jam.sync(null);reads.sync(null);boards.sync(null);
     if(room){practice();if(sheet.open)sheet.close();tell('You’re back on your practice roof.');}
     return;
   }
   if(!old){practice();practiceChat=[];}
-  room=next;travel.sync(next);
+  room=next;travel.sync(next);jam.sync(next);
   people=next.players.map(p=>{
     const prior=old&&people.find(a=>a.name===p.name);
     const a=prior||spawn(p);
@@ -548,6 +554,7 @@ function connected(data){
   });
   stream.onopen=()=>{connection=true;updateHud();};
   stream.onmessage=e=>{if(channel===stream)syncRoom(JSON.parse(e.data));};
+  stream.addEventListener('notes',e=>{if(channel===stream)jam.receive(JSON.parse(e.data));});
   stream.onerror=async()=>{
     if(channel!==stream)return;
     connection=false;updateHud();
@@ -691,9 +698,9 @@ function settings(){
       label,button('Permanently delete',async()=>{if(await send('delete',{password:pass.value})){signOut();tell('Account deleted.');}},'danger'),button('Cancel',settings));
   },'danger'));
   options.push(button('Clear local data',()=>show('Clear saved items?','erase',
-    p('Removes local photos, your saved avatar, capsules, songs, skill records, replays, decorations and preferences for this profile.'),
-    button('Clear this device',()=>{for(const k of Object.keys(localStorage))if(k.startsWith('theusual-')||k==='usual-prefs')localStorage.removeItem(k);location.reload();},'danger'),
-    button('Cancel',settings))),privacy(),el('small','THE USUAL    /    0.4 · Journeys playtest'));
+    p('Removes local photos, your saved avatar, capsules, last Jam take, songs, skill records, replays, decorations and preferences for this profile.'),
+    button('Clear this device',async()=>{try{await forgetTakes();}catch{return tell('Could not clear music storage. Please retry.');}for(const k of Object.keys(localStorage))if(k.startsWith('theusual-')||k==='usual-prefs')localStorage.removeItem(k);location.reload();},'danger'),
+    button('Cancel',settings))),privacy(),el('small','THE USUAL    /    0.5 · Riverlights playtest'));
   show('Settings','settings',...options);
 }
 $('settings').onclick=settings;
@@ -710,7 +717,7 @@ $('games').onclick=()=>{
   if(room?.board){sheet.close();return setTimeout(()=>boards.menu(room.board.kind),20);}
   const options=[button(room?'Bluff · Live table':'Bluff · Play with bots',()=>{sheet.close();openTable();},'gold')];
   if(!town()&&(!game||!room))options.push(button(room?'Kite Run · Live race':'Kite Run · Solo time trial',raceMenu,'teal'));
-  options.push(button('Read the Room · 2–6 friends',reads.menu,'teal'),button('Travel games & music',travel.atlas));
+  options.push(button('Jam studio',()=>jam.open(),'gold'),button('Read the Room · 2–6 friends',reads.menu,'teal'),button('Travel games & music',travel.atlas));
   const tables=el('div','','twins');
   for(const [id,name] of [['chess','Chess'],['ludo','Ludo'],['domino','Dominoes']])tables.append(button(name,()=>boards.menu(id)));
   options.push(el('h3',room?'Private tables':'Pass and play'),tables);
@@ -866,7 +873,10 @@ window.addEventListener('resize',fitHand);
 const boards=makeBoards({show,el,button,p,row,sheet,send,state:()=>({room,user}),tell,tone});
 const sharedUI={el,p,row,button,show,sheet,send,tell,tone,state:()=>({room,people,me,user,mode})};
 const reads=prediction(sharedUI);
-const travel=journey({...sharedUI,go,arrive,stop,prefs,save,audio:()=>audio,backing:playerMusic});
+const jam=liveJam({...sharedUI,prefs,api,crew,audio:wakeAudio,muted,connected:()=>connection,
+  volume:on=>{prefs.sound=on;save();},background:on=>{studioActive=on;music();if(on)travel.stop();}});
+$('jam').onclick=()=>jam.open();
+const travel=journey({...sharedUI,openJam:(k,onPlay)=>jam.open(k,onPlay),go,arrive,stop,prefs,save,audio:()=>audio,backing:playerMusic});
 async function seek(t,site,name,message,refresh){
   if(trial||game||room?.board||room?.reads||room?.race?.target||solo)return tell('End the current game first.');
   if(!room){

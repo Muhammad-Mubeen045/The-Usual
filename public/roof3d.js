@@ -1,4 +1,6 @@
 import {tripAt,trips,zone} from './trips.js';
+import {river} from './river.js';
+import {riverArt} from './riverArt.js';
 import {resort} from './resorts.js';
 import {places,inTown,blocks} from './hood.js';
 import {buildDistrict} from './district.js';
@@ -320,7 +322,7 @@ export function makeWorld(canvas,context){
     if(node.textContent!==text)node.textContent=text;
     node.style.transform='translate(-50%,-100%) translate('+Math.round(innerWidth*(.5+.5*proj.x))+'px,'+Math.round(innerHeight*(.5-.5*proj.y))+'px)';
   }
-  const allSites=[...sites,...places,...trips.flatMap(t=>t.sites)];
+  const allSites=[...sites,...places,...river.sites,...trips.flatMap(t=>t.sites)];
   const placeTags=allSites.map(s=>{
     const node=tag('place');node.onclick=()=>canvas.dispatchEvent(new CustomEvent('visit',{detail:s.id}));return node;
   });
@@ -463,7 +465,7 @@ export function makeWorld(canvas,context){
       if(stage)stage.root.visible=false;
       activeTrip=trip;
       if(trip&&!resortCache.has(trip)){
-        const model=resort(trip,{box,cyl,ball,add,shine,bake,texture,soft});
+        const model=(trip===river?riverArt:resort)(trip,{box,cyl,ball,add,shine,bake,texture,soft});
         scene.add(model.root);resortCache.set(trip,model);
       }
       stage=resortCache.get(trip);
@@ -615,7 +617,8 @@ export function makeWorld(canvas,context){
     const v=new V(),hits=[];
     if(inDistrict){
       if(activeTrip){
-        if(pick.ray.intersectPlane(surfaces[0],v))return {x:clamp(v.x,-32,32),z:clamp(v.z,activeTrip.z-32,activeTrip.z+32)};
+        const limit=activeTrip.limit||32;
+        if(pick.ray.intersectPlane(surfaces[0],v))return {x:clamp(v.x,-limit,limit),z:clamp(v.z,activeTrip.z-limit,activeTrip.z+limit)};
         return null;
       }
       if(pick.ray.intersectPlane(surfaces[0],v))return {x:v.x,z:clamp(v.z,33,231)};
@@ -653,10 +656,10 @@ export function mapView(canvas){
     render(people,me,now,motion,board,target){
       c.fillStyle='#17162d';c.fillRect(0,0,innerWidth,innerHeight);
       const loc=unpack(me.x,me.y);
-      trip=tripAt(loc.z);district=inTown(loc.z);scale=Math.min(innerWidth,innerHeight)/(trip?77:district?215:32);
+      trip=tripAt(loc.z);district=inTown(loc.z);scale=Math.min(innerWidth,innerHeight)/(trip===river?280:trip?77:district?215:32);
       c.save();c.translate(innerWidth/2,innerHeight/2);c.scale(scale,scale);
       if(trip){
-        c.translate(0,-trip.z);c.fillStyle=trip.bg;c.fillRect(-32,trip.z-32,64,64);
+        c.translate(0,-trip.z);c.fillStyle=trip.bg;const l=trip.limit||32;c.fillRect(-l,trip.z-l,2*l,2*l);
         c.font='bold 2px sans-serif';c.textAlign='center';
         for(const s of trip.sites){c.fillStyle=trip.color;c.fillRect(s.x-1,s.z-1,2,2);c.fillStyle='white';c.fillText(s.title,s.x,s.z-2);}
       }else if(district){c.translate(0,-132);c.fillStyle='#365343';c.fillRect(-100,32,200,200);

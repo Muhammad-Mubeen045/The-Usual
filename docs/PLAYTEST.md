@@ -1,9 +1,11 @@
-# The Usual 0.4 • What you can actually play
+# The Usual 0.5 • What you can actually play
 
 The Android playtest and the web client share one game. The Unity folder contains a separate, earlier native prototype. Both can talk to the local server for the base activities. Unity does not support trips, prediction rounds or new social tools. Use a separate room for Unity. Use two copies of the web client or Android playtest for the full social feature set.
 
 | Activity | Android playtest and browser | Unity project |
 | --- | --- | --- |
+| Riverlights | 240 × 240 m festival district with nine stops, two solo rhythm games and a six-instrument hunt | No festival |
+| Jam | Solo or 2–6 private players. Six banks, eight sounds per bank, per-player loops, shared tempo and local WAV export | No Jam |
 | Trips | Three additional 64 × 64 m walkable destinations with 15 landmarks and guided routes. Coral Bay, Pine Pass and Ember Fort are fictional settings | No trips |
 | Music | Three instruments per trip. Solo or shared room composition, stage effects, saved notes, music postcards and souvenirs on the rooftop railing | No music editor |
 | Read the Room | Two to six private players or pass a single phone. One question per participant. Choices revealed together | No prediction game |
@@ -33,7 +35,7 @@ The Android playtest and the web client share one game. The Unity folder contain
 
 ## Base game regression test
 
-1. **Minutes 0–2.** Launch offline. Make a character in Avatar, rotate, change one feature and tap Wear this look. Relaunch. Check that the style persists and sharing is off on a fresh profile. Try a landscape photo with no face and recover using manual editing.
+1. **Minutes 0–2.** Launch offline. Make a character in Photo avatar, rotate, change one feature and tap Wear this look. Relaunch. Check that the style persists and sharing is off on a fresh profile. Try a landscape photo with no face and recover using manual editing.
 2. **Minutes 2–4.** Visit Market Square. Use the phone camera, open My home and move a piece of furniture. Save, leave and reopen. Check the newest picture and saved layout. Change weather. Check that a second phone cannot see your local pictures.
 3. **Minutes 4–6.** Choose City → Time trial. Open Race, choose a vehicle and start. Follow all eleven gates. Repeat and look for your best run. Try turning around at a missed gate. Watch for poor camera angles and stalls.
 4. **Minutes 6–8.** With two clients on the same server, add a friend by exact nickname. Send a one-minute note. Verify the recipient sees a sealed entry on refresh. Open a private roof, try a high five nearby and play the first two moves of chess. Refresh the thread after one minute.
@@ -46,3 +48,10 @@ Try five pairs of friends on the same server. Give one player in each pair a sav
 ## Known limits
 
 A stylized preset cannot reproduce a face exactly. Lighting, head angle, hair coverage and glasses affect suggestions. The game does not use identity matching. Album and gallery pictures never become public uploads. There is no voice, GPS, public matchmaking, competitive rating or paid economy. Solo sports are compact touch activities. The high five uses paired poses without precise hand contact. Driving replays are approximate and unranked. Phone memory, performance, Android picker behaviour, audio output, recovery after backgrounding and cross-device play require hardware tests. See [release checks](RELEASE.md) and [privacy and security](../SECURITY.md).
+
+## Phone checks for Riverlights
+
+1. Install the update over 0.4 on a test phone. Confirm the saved look is present. Test the Android portrait picker offline with a rotated portrait, a group picture, a large photo and cancellation. No selection should change the saved look before confirmation.
+2. Connect two phones to the same server. Create one private room with two accounts. Use headphones. Join Jam on both. Record on the first while only the second plays. Verify the recording indicator on the second, play four drum hits, stop on the first and export to Downloads. Listen in another audio app. Confirm the four hits are audible with no room conversation.
+3. With a shared backing loop, test a tempo change, slide across keys and tap multiple fingers at once. Cut one connection during recording. Verify local playback, reconnection status and no permanent orphan loop. Background the app during a take, reopen, cancel Save WAV, then retry. Run a full two-minute take.
+4. Check all nine stops, verify the unlock after the sixth different instrument and test small screens in both orientations. Check a low-end device in Battery saver. Run Settings → Clear local data and confirm the in-app take disappears while saved files remain.

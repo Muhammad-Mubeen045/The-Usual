@@ -1,8 +1,16 @@
 # The Usual
 
-**Journeys • Android playtest 0.4** brings three trips to the Lahore rooftop and Old City. Leave a note by a landmark, make an eight-beat song with friends and bring a souvenir back to the roof. The Android WebView playtest and browser have the new activities. The separate Unity project remains at the 0.3 prototype. There is no hosted public service or store listing.
+**Riverlights • Android playtest 0.5** adds a fourth destination, a private band studio, WAV export and a home screen photo creator. The Android WebView playtest and browser have the new activities. The separate Unity project remains at the 0.3 prototype. There is no hosted public service or store listing.
 
 ## First five minutes
+
+- Select **Photo avatar → Choose photo**. Pick a single front-facing portrait. Edit the suggested look and tap **Wear this look**. If the app cannot isolate a face, centre one face in the crop and adjust zoom before retrying.
+- Tap **Jam → Starter beat → Record**. Choose **Keys**, slide over several pads and try **Dhol**. Tap the stop timer, then **Replay → Save WAV**. Choose a local folder in the Android picker. A browser requests a download. The last take stays on this device in this app or browser profile, shared by its local users. A new nonempty take replaces it. Clear local data separately in practice and on the connected origin. Exported files stay where you saved them.
+- For a band, use the two-device setup below. Everyone in the same private room taps **Jam → Join and play**. Wait for the player count before starting. Try headphones in the same room. Have one person tap **Starter beat**, another play bass and a third play strings. The host controls tempo. Each musician can switch on **Loop taps** to add taps to their own 16-step loop or tap a step to add or remove the selected sound. **Clear loop** removes your part. Closing Jam leaves the band.
+- **Record** captures up to two minutes of instrument events heard on your device. Each phone synthesizes its own mix, including the loops of other participants. Headphones, microphone, chat, metronome and background music are outside the recording. Network delays affect timing, so use loops for steady backing. The server receives note numbers and tempo changes. No audio file leaves the device through the game.
+- Visit **Trips → Riverlights → Map**. Tap destinations 1–6 and play at least one pad from the featured instrument at each. The sixth unlocks **River groove** in Jam. Try **Echo wheel** to copy a growing drum phrase and **Pulse pier** to play on time. These challenges and unlocks are local. Stop 7 opens the studio.
+
+## Original trips
 
 - Tap **Trips → Ember Fort → Map → Walk to Brass bells**. After walking, tap **Compose**. Change any squares, tap **Hear mix**, then **Record part**.
 - Tap **Next instrument** and record Moon strings and Clay drums. Friends in the same private room can take other parts. After the final part, choose **Walk to stage → Play show → Start the show**. Tap the timer to change cameras.
@@ -14,10 +22,10 @@
 
 In connected play, choose **Friends → Friends & mail**, open an accepted friend's conversation and select **Hide a letter**. Choose the place, text and delivery time. After the timer ends, your friend opens the thread, taps **Find letter**, then confirms travel. A private room can be created for them if they are alone. Tap the distance clue to walk to the site, then open the letter. The sender can already be offline. The server must be running. A completed concert also unlocks a music postcard button in this thread. These postcards carry 24 note choices and a destination, with no audio or gallery upload.
 
-## Try version 0.4 on Android
+## Try version 0.5 on Android
 
-1. Install **The_Usual_0.4.apk** on Android 9 or newer. The distributed playtest is signed to update the 0.3 package. A build signed with another key cannot update it. Keep local photos you care about elsewhere before removing an app.
-2. Open **Avatar → Create from selfie**. Pick one well-lit front-facing portrait in JPEG, PNG or WebP format under 10 MB. Drag the preview to rotate it. Adjust the haircut, jaw, clothing and accessories, then tap **Wear this look**. The app processes the picture on this device. Friends see your detailed style only if you enable the sharing checkbox. Manual creation works without a picture.
+1. Install **The_Usual_0.5.apk** on Android 9 or newer. The distributed playtest is signed to update the 0.4 package. A build signed with another key cannot update it. Keep local photos you care about elsewhere before removing an app.
+2. Open **Photo avatar → Choose photo**. Pick one well-lit front-facing portrait in JPEG, PNG or WebP format under 10 MB. Drag the preview to rotate it. Adjust the haircut, jaw, clothing and accessories, then tap **Wear this look**. The app processes the picture on this device. Friends see your detailed style only if you enable the sharing checkbox. Manual creation works without a picture.
 3. Select **City → Visit Market Square** or tap a numbered destination. Tap a street to walk, steer with the pad, drag to orbit and pinch to zoom. Select **Motor club → Drive** and choose a vehicle. Use **City → Time trial → Race** for the eleven-gate course. Fast travel puts you back on foot. Choose a vehicle at the start if needed.
 4. Tap the phone icon for poses, a virtual camera, your home, weather, timed notes, sports and records. Enable **Settings → Music · Market lights** with sound on to hear the instrumental. Use Battery saver on a slower device.
 5. Open **Games** for local, pass-and-play or private tables. Practice needs no sign-in. For a real friend on a second phone see the local server steps below. Practice and the connected game have separate storage. Enter the 15-digit code shown under Avatar and tap **Preview code → Wear this look** to transfer your character. Choose your jacket colour separately.
@@ -54,7 +62,7 @@ On the laptop, open http://127.0.0.1:8787 or press Play in Unity. For the phone,
 adb reverse tcp:8787 tcp:8787
 ```
 
-Open Friends in the Unity development build. On the separate Android practice APK, tap Friends → Connect to laptop. Another option is to open http://127.0.0.1:8787 on that phone in Chrome after forwarding. Register a different nickname on each device. One player creates a private roof and shares the eight-character invite. The other enters it. The host deals. For multiple USB devices run the reverse command for each device with `adb -s SERIAL reverse tcp:8787 tcp:8787`. Keep the laptop server running. Clean up with `adb reverse --remove tcp:8787`.
+Open Friends in the Unity development build. On the separate Android practice APK, tap Friends → Connect to laptop. Another option is to open http://127.0.0.1:8787 on that phone in Chrome after forwarding. Register a different nickname on each device. One player creates a private roof and shares the eight-character invite. The other enters it. For Jam, leave the table empty. Use the new server and the updated APK or browser for all participants. For multiple USB devices run the reverse command for each device with `adb -s SERIAL reverse tcp:8787 tcp:8787`. Keep the laptop server running. Clean up with `adb reverse --remove tcp:8787`.
 
 The loopback server limits access to your computer and USB forwarded devices. Typing the laptop's Wi-Fi address will not work. The unconfigured Unity release build requires HTTPS for remote accounts. See [the release ladder](docs/RELEASE.md).
 
@@ -79,14 +87,15 @@ npm audit --audit-level=high
 npx playwright-core install chromium
 npm run test:browser
 npm run test:travel
+node tests/river.mjs
 npm run test:roof
 dotnet run --project tests/dotnet/RulesCheck.csproj
 ```
 
-The last command requires .NET 8. For an existing Chromium executable set CHROME_BIN. Tests use in-memory player data. Run the browser test on an available loopback port 8878. Daily activity tests use port 8932. The roof test uses port 8881 and requires WebGL 2. These checks do not establish Unity rendering quality, device performance or production security.
+The last command requires .NET 8. For an existing Chromium executable set CHROME_BIN. Tests use in-memory player data. Run the browser test on an available loopback port 8878. Daily activity tests use port 8932 and the Riverlights test uses 8934. The roof test uses port 8881 and requires WebGL 2. These checks do not establish Unity rendering quality, device performance or production security.
 
 ## Alternative Android practice build
 
-On Linux with JDK 17+, Android SDK platform 36, build tools 36.0.0, Python 3, OpenSSL and zip, set ANDROID_HOME, install Node 24, run npm ci, then run `bash tools/build-playtest.sh`. The result is **build/test/The_Usual_0.4.apk**. Local test signing material lives under private/. Never publish those keys. The 0.2, 0.3 and 0.4 test APKs use pk.theusual.game.explore.playtest and install alongside 0.1 with a fresh local profile. Preserve the old app to keep its saved data. Future updates to this ID require the same private signing key.
+On Linux with JDK 17+, Android SDK platform 36, build tools 36.0.0, Python 3, OpenSSL and zip, set ANDROID_HOME, install Node 24, run npm ci, then run `bash tools/build-playtest.sh`. The result is **build/test/The_Usual_0.5.apk**. Local test signing material lives under private/. Never publish those keys. The 0.2, 0.3, 0.4 and 0.5 test APKs use pk.theusual.game.explore.playtest and install alongside 0.1 with a fresh local profile. Preserve the old app to keep its saved data. Future updates to this ID require the same private signing key.
 
 Read [security and privacy](SECURITY.md) before using a hosted server. No real credentials, signing keys or hosted database belong in this repository.

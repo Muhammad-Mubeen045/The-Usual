@@ -1,3 +1,4 @@
+import {river} from '../public/river.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {trips,zone,tune,patterns,tripAt,validTrack} from '../public/trips.js';
@@ -10,7 +11,7 @@ function open(){
   const r=rooms({blocked:()=>false},()=>{});r.act(a,'create',{});r.act(b,'join',{code:r.state(a.id).code});return r;
 }
 test('every trip landmark has a walkable path in both directions',()=>{
-  for(const t of trips){
+  for(const t of [...trips,river]){
     assert.equal(tripAt(t.z),t);assert.equal(zone(t.z),t.id);
     const pts=[{x:0,z:t.z+14},...t.sites.map(s=>({x:s.dx,z:s.dz}))];
     for(const start of pts)for(const stop of pts){

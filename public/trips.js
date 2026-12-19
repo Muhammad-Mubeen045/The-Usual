@@ -1,3 +1,4 @@
+import {river} from './river.js';
 // Each destination is a separate walkable stage. Only map travel changes stage.
 const layout=[[-18,1],[17,-6],[-3,-18],[0,11],[12,21]];
 export const trips=[
@@ -13,9 +14,9 @@ export const trips=[
     action:j<3?'Compose':j===3?'Play show':t.game})),
     blocks:[...layout.map(([x,y])=>[x,z+y,1.36,1.18]),[-22,z-16,4.3,4.3],[23,z+11,3.9,4.2],[-16,z+20,4.1,3.7],[13,z-23,4.1,3.7],[-5,z+4,1.46,1.44],[5,z+4,1.46,1.44],[-9,z-9,1.44,1.45],[8,z-11,1.44,1.45]]};
 });
-export const tripAt=z=>trips.find(t=>Math.abs(t.z-z)<=64);
+export const tripAt=z=>Math.abs(z-river.z)<=145?river:trips.find(t=>Math.abs(t.z-z)<=64);
 export const zone=z=>z<22?'terrace':z<300?'square':tripAt(z)?.id||'outside';
-export const tripStops=trips.map(t=>({id:t.id,x:0,z:t.z+14}));
+export const tripStops=[...trips,river].map(t=>({id:t.id,x:0,z:t.z+14}));
 export const landing=(stop,seat)=>stop.x+(tripAt(stop.z)?[0,-1.5,1.5,-2.65,2.65,.74][seat]:0);
 export const patterns=['10302530','10030402','10301032'];
 export const validTrack=s=>typeof s==='string'&&/^[0-5]{8}$/.test(s)&&/[1-5]/.test(s);

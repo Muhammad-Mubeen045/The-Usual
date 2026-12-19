@@ -52,6 +52,23 @@ try{
   await a.locator('.close').tap();await close(b);
   await a.locator('#actions').tap();await tap(a,'Actions');await tap(a,'High five');
   await tap(b,'Accept');await close(a);
+  for(const p of [a,b]){await p.locator('#jam').tap();await tap(p,'Join and play');}
+  await Promise.all([a,b].map(p=>p.getByText('Live · 2 playing').waitFor()));
+  await tap(a,'+');await b.getByText('112 BPM').waitFor();
+  await tap(b,'Record');await a.getByText(/beta ● REC/).waitFor();
+  await tap(a,'Play Kick');
+  await b.locator('.jamLamp[data-from="alpha"][data-hits="1"]').waitFor();
+  await b.waitForTimeout(230);
+  await b.locator('.recordKey').tap();
+  await b.getByText(/1 note ·/).waitFor();
+  const event=b.waitForEvent('download');await tap(b,'Save WAV');
+  const download=await event,buf=await import('node:fs/promises').then(async fs=>fs.readFile(await download.path()));
+  assert.equal(buf.toString('ascii',0,4),'RIFF');assert.ok(buf.length>5000&&buf.subarray(44).some(v=>v>40));
+  await tap(a,'Starter beat');await tap(b,'Record');
+  await b.waitForTimeout(1150);await b.locator('.recordKey').tap();
+  await b.getByText(/notes · Save WAV/).waitFor();
+  await close(a);await b.getByText('Live · 1 playing').waitFor();await close(b);
+  console.log('Two-player jam, host tempo, isolated remote hit, loop and WAV passed.');
   await a.locator('#games').tap();
   await tap(a,'Read the Room · 2–6 friends');await tap(a,'Start with friends');
   await a.locator('.readPick').first().tap();await a.getByText(/Answer locked/).waitFor();
