@@ -242,7 +242,7 @@ export function createConcert(canvas,prefs){
 }
 
 // The transport uses audio time, so animation catches up after a slow frame.
-export function stageView(ui,me,clock,phase){
+export function stageView(ui,me,clock,phase,ready=()=>true){
   const {el,button,prefs}=ui;
   const view=el('div','','concertView'),canvas=el('canvas','','concertFilm');
   canvas.setAttribute('aria-label','Riverlights performance. Drag to turn the camera.');
@@ -294,7 +294,7 @@ export function stageView(ui,me,clock,phase){
   function frame(t){
     if(stopped)return;
     raf=requestAnimationFrame(frame);
-    if(document.hidden||t-previous<(prefs.quality==='eco'?39:21))return;
+    if(!ready()||document.hidden||t-previous<(prefs.quality==='eco'?39:21))return;
     previous=t;scene.draw(clock(),phase(),focus,yaw);
   }
   if(scene)raf=requestAnimationFrame(frame);

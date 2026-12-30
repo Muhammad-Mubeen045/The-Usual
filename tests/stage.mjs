@@ -29,6 +29,20 @@ try{
   const a=await player('alpha'),b=await player('beta'),c=await player('carol');
   const tap=(p,name)=>p.getByRole('button',{name,exact:true}).tap();
   const close=p=>p.locator('#sheet .close').tap();
+  // The server accepts the spectator, but the client loses the join reply.
+  // The keep request must verify that session before the stage continues.
+  let recovered=false;
+  await c.route('**/api/jam',async route=>{
+    const body=route.request().postDataJSON();
+    if(body.op==='join'){
+      const ack=await route.fetch();
+      assert.equal(ack.status(),200);
+      await new Promise(resolve=>setTimeout(resolve,350));
+      return route.abort('timedout');
+    }
+    if(body.op==='keep')recovered=true;
+    return route.continue();
+  });
   await tap(a,'Create private roof');
   const code=await a.locator('.invite').innerText();
   for(const p of [b,c]){
@@ -66,5 +80,6 @@ try{
   await c.waitForTimeout(420);await tap(c,'Record');await c.waitForTimeout(1200);
   await c.locator('.recordKey').tap();await c.getByText(/notes · Save WAV/).waitFor();
   for(const p of [a,b,c])await close(p);
+  assert.ok(recovered,'lost join response should be reconciled');
   assert.deepEqual(errors,[]);console.log('Three-player performance, reactions, dancer recording, and role swaps passed.');
 }finally{app.stop();await browser.close();}

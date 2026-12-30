@@ -88,7 +88,10 @@ export function liveJam(ui){
     }
     const now=()=>Date.now()+offset;
     const period=()=>15000/bpm;
-    const performanceView=stageView(ui,who,()=>ctx.currentTime,()=>(now()-origin)/(period()*4));
+    // Avoid compiling a second WebGL scene while the join request is in
+    // flight. On a slow driver this can block the network callback.
+    let stageReady=!online;
+    const performanceView=stageView(ui,who,()=>ctx.currentTime,()=>(now()-origin)/(period()*4),()=>stageReady);
     const modeLine=el('div','','stageActions'),dances=el('div','','danceActions'),reactions=el('div','','reactions');
     const role=button('',()=>switchRole(!watching),'stageRole');
     const added=button('Add band',()=>{
@@ -194,7 +197,7 @@ export function liveJam(ui){
       const mine=v?.players.some(p=>p.name===who);
       if(!mine){
         if(joined){
-          joined=false;peers=[];updateMembers();renderStage();finishTake();
+          joined=false;peers=[];updateMembers();renderStage();finishTake();film?.stop();
           setStatus('Local only');setInfo('Room link closed. Close Jam and rejoin to share again.');
         }
         return;
@@ -483,7 +486,18 @@ export function liveJam(ui){
     if(online)send('join',{part:watching?-1:bank}).then(()=>{
       if(ended){send('leave').catch(()=>{});return;}
       if(!joined&&state().room?.jam)roster(state().room);
-    }).catch(e=>{if(!ended){sheet.close();tell(e.message);}});
+    }).catch(async e=>{
+      // A roster event can beat the HTTP reply. Verify this exact session
+      // nonce with the server before discarding an already active join.
+      if(ended)return;
+      try{
+        await send('keep');
+        if(ended){send('leave').catch(()=>{});return;}
+        if(!joined&&state().room?.jam)roster(state().room);
+      }catch{
+        if(!ended){sheet.close();tell(e.message);}
+      }
+    }).finally(()=>{stageReady=true;});
   }
   return {open,sync,receive};
 }
