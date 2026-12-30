@@ -46,7 +46,7 @@ export function resort(t,{box,cyl,ball,add,shine,bake,texture,soft}){
     }
   });
   ground.wrapS=ground.wrapT=T.RepeatWrapping;ground.repeat.set(9,9);
-  const floor=mesh(new T.PlaneGeometry(67,67),new T.MeshLambertMaterial({map:ground}),0,.115,0);floor.rotation.x=-Math.PI/2;
+  const floor=mesh(new T.PlaneGeometry(67,67),new T.MeshLambertMaterial({map:ground}),0,.115,0);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;
   const dunes=desert?'#bf5b4f':ice?'#728eb7':'#1b657c';
   for(let i=0;i<38;i++){
     const a=tau*i/38,d=60+random()*30,x=d*Math.sin(a),z=d*Math.cos(a);
@@ -262,6 +262,20 @@ export function resort(t,{box,cyl,ball,add,shine,bake,texture,soft}){
   particles.frustumCulled=false;root.add(particles);
   const water=mesh(new T.CircleGeometry(113,64),new T.MeshBasicMaterial({color:bay?'#148ca2':ice?'#96bee9':'#ba684d'}),0,.042,0);
   water.rotation.x=-Math.PI/2;
+  const tide={value:0};
+  if(bay)water.material.onBeforeCompile=shader=>{
+    shader.uniforms.tide=tide;
+    shader.vertexShader='varying vec2 shore;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nshore=position.xy;');
+    shader.fragmentShader='varying vec2 shore;uniform float tide;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float x=shore.x,y=shore.y;
+      float ridge=sin(y*2.7+tide*1.92+sin(x*.32+tide))+sin(y*4.39+x*.42-tide*1.44);
+      float coast=max(abs(x),abs(y))-33.5;
+      float glint=smoothstep(1.32,2.,ridge);
+      outgoingLight*=.75+.19*ridge;
+      outgoingLight+=vec3(.38,.76,.8)*(.42*glint+.45*(1.-smoothstep(.1,1.,abs(coast+.41*ridge))));
+      #include <opaque_fragment>`);
+  };
   const pulse=glows.map(([x,z,c])=>{
     const o=mesh(new T.RingGeometry(1.35,1.5,36),new T.MeshBasicMaterial({color:c,transparent:true,side:T.DoubleSide}),x,.15,z);
     o.rotation.x=-Math.PI/2;return o;
@@ -324,6 +338,7 @@ export function resort(t,{box,cyl,ball,add,shine,bake,texture,soft}){
     if(bay)lights.forEach((o,i)=>{
       o.visible=show;o.material.opacity=.37+.27*Math.sin(sec*4-i);o.scale.setScalar(1+.2*Math.sin(sec-i*.15));
     });
+    tide.value=motion?sec:0;
     water.material.color.set(show&&bay?'#14f9d8':bay?'#148ca2':ice?'#96bee9':'#ba684d');
     particles.count=motion?(show?200:ice?120:45):30;
     for(let i=0;i<particles.count;i++){

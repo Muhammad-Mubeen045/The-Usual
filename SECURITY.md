@@ -45,11 +45,11 @@ The bundled renderer is installed from the lockfile and carries its license in t
 - Prediction answers are server-side. Before reveal only readiness, your own answer and earlier points are visible. Leaving cancels the prediction round. Pass-and-play offers visual privacy only.
 - Avatar style sharing requires a signed-in choice. Sign-out clears the sharing preference. On a shared device, clear the local profile before another player uses the app. Files, private mail and game data are not end-to-end encrypted.
 
-## Music and Android media in 0.6
+## Music and Android media in 0.7
 
 The server checks room membership and the active jam session on each note batch. A session nonce separates visits. It does not replace account authentication. A monotonic sequence number drops stale submissions. Note numbers, note count, pattern size and tempo are bounded. Only the host can change tempo. A participant heartbeat expires abandoned loops after roughly 45–55 seconds. Network messages carry note events, loop edits and recording indicators. Any participant can copy the music.
 
-The Android wrapper hands a message port to an allowed top-level game origin at its root. The app uses system document intents for one chosen image or output file. It bounds decoded image dimensions and checks mono PCM16 WAV headers, lengths and duration before export. No general filesystem bridge, broad media read permission or microphone is used. The local playtest trusts the laptop server reached over USB. Connect only to a laptop you control. WebView app storage is shared across local users of the same origin. Sign-out and account deletion do not clear device saves. Clear local data and remove exports separately on a shared phone.
+The Android wrapper hands a message port to an allowed top-level game origin at its root. The app uses system document intents for one chosen image or output file. It bounds decoded image dimensions and checks mono PCM16 WAV headers, lengths and duration before export. Stage video uses a separate length limit of 8 MiB, a WebM header check and a user-selected output document. This is a format sanity check only. The recorder reads the stage canvas and instrument bus. It sends no clip to the room server. No general filesystem bridge, broad media read permission or microphone is used. The local playtest trusts the laptop server reached over USB. Connect only to a laptop you control. WebView app storage is shared across local users of the same origin. Sign-out and account deletion do not clear device saves. Clear local data and remove exports separately on a shared phone.
 
 ### Concert roles
 

@@ -60,11 +60,23 @@ export function createConcert(canvas,prefs){
   const renderer=new T.WebGLRenderer({canvas,context,antialias:prefs.quality!=='eco',alpha:false});
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(37,1,.06,100);
   const light=new T.DirectionalLight('#ffdab5',2.27),rim=new T.DirectionalLight('#77e2ff',2.26);
+  renderer.shadowMap.enabled=prefs.quality!=='eco';
+  renderer.shadowMap.type=T.PCFSoftShadowMap;
+  light.castShadow=true;
+  const size=prefs.quality==='ultra'?2048:1024;
+  light.shadow.mapSize.set(size,size);
+  Object.assign(light.shadow.camera,{left:-7,right:7,top:5,bottom:-5,near:.2,far:20});
+  light.shadow.camera.updateProjectionMatrix();
+  light.shadow.bias=-.00023;light.shadow.normalBias=.015;
+  const amber=new T.PointLight('#ff8840',4,8),blue=new T.PointLight('#52cfff',4,8);
+  amber.position.set(-2.45,2.4,1.8);blue.position.set(2.45,2.4,1.8);
+  if(renderer.shadowMap.enabled)scene.add(amber,blue);
+  const target=new T.Vector3(),aim=new T.Vector3(),eye=new T.Vector3();
   light.position.set(-3,5,5);rim.position.set(2,3,-3);
   scene.add(light,rim,new T.HemisphereLight('#fff4fa','#ce85c9',1.45));
   scene.background=new T.Color('#211433');
   const geo={box:new T.BoxGeometry(),pole:new T.CylinderGeometry(.5,.5,1,16),ball:new T.SphereGeometry(.5,14,10),round:round(),plane:new T.PlaneGeometry()};
-  const lit=new T.MeshLambertMaterial(),flat=new T.MeshBasicMaterial(),mats=[lit,flat],textures=[];
+  const lit=new T.MeshStandardMaterial({roughness:.61,metalness:.08}),flat=new T.MeshBasicMaterial(),mats=[lit,flat],textures=[];
   const put=(geo,mat,x,y,z,w,h,d)=>{
     const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(w,h,d);scene.add(m);return m;
   };
@@ -116,6 +128,7 @@ export function createConcert(canvas,prefs){
   }
   for(const {k,litUp,rows} of batches.values()){
     const mesh=new T.InstancedMesh(geo[k],litUp?flat:lit,rows.length);
+    mesh.receiveShadow=mesh.castShadow=!litUp;
     rows.forEach(([a,c],i)=>{mesh.setMatrixAt(i,a);mesh.setColorAt(i,color.set(c));});scene.add(mesh);
   }
   batches.clear();
@@ -137,12 +150,13 @@ export function createConcert(canvas,prefs){
   });
   const meshes={};
   for(const k of ['round','ball','box','pole']){
-    const mesh=new T.InstancedMesh(geo[k],lit,6*100);
-    mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);meshes[k]=mesh;
+    const mesh=new T.InstancedMesh(geo[k],lit,6*144);
+    mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);meshes[k]=mesh;
   }
   let group=[],last=-1,energy=0,width=0,height=0;
   const actors=new Map(),queue=[];
   function arrange(cast){
+    if(group.length!==cast.length)last=-1;
     group=cast;
     for(const name of actors.keys())if(!cast.some(p=>p.name===name))actors.delete(name);
     for(const p of cast){
@@ -159,11 +173,12 @@ export function createConcert(canvas,prefs){
     const w=canvas.clientWidth||480,h=canvas.clientHeight||292;
     if(w!==width||h!==height){
       width=w;height=h;
-      renderer.setPixelRatio(Math.min(devicePixelRatio,prefs.quality==='eco'?1:1.75));
+      renderer.setPixelRatio(Math.min(devicePixelRatio,prefs.quality==='eco'?1:prefs.quality==='ultra'?2.5:1.75));
       renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
     }
     const motion=prefs.motion;
-    energy*=Math.exp(-Math.max(0,time-last)*7);last=time;
+    const dt=last<0?1:Math.max(.001,time-last);
+    energy*=Math.exp(-dt*7);last=time;
     for(let i=queue.length-1;i>=0;i--){
       const hit=queue[i];if(hit.t>time+.009)continue;
       const actor=actors.get(hit.name);
@@ -171,6 +186,8 @@ export function createConcert(canvas,prefs){
       queue.splice(i,1);energy=1;
     }
     const beat=motion?phase:0;
+    amber.intensity=4+(motion?3*energy:0);blue.intensity=5+(motion?2*energy:0);
+    for(const b of beams)b.material.opacity=.083+(motion?energy*.042:0);
     for(let i=0;i<37;i++){
       const a=.04+(motion?.068+energy*.235:.085)*(1+Math.sin(i*2.193+beat*3));
       dummy.position.set((i-18)*.218,.801+a*.5,-1.17);dummy.scale.set(.133,a,.019);dummy.rotation.set(0,0,0);
@@ -211,14 +228,15 @@ export function createConcert(canvas,prefs){
     const range=Math.max(span,framing/cam.aspect)*1.52+(selected?0:floor.length?1.32:.19);
     const angle=(detail?.224:floor.length?.168:.059)+yaw;
     const tilt=detail?.16:floor.length?.294:.129;
-    cam.position.set(targetX+range*Math.sin(angle),targetY+range*tilt,targetZ+range*Math.cos(angle));
-    cam.lookAt(targetX,targetY,targetZ);
+    eye.set(targetX+range*Math.sin(angle),targetY+range*tilt,targetZ+range*Math.cos(angle));
+    const ease=motion?1-Math.exp(-dt*9):1;
+    cam.position.lerp(eye,ease);aim.lerp(target.set(targetX,targetY,targetZ),ease);cam.lookAt(aim);
     renderer.render(scene,cam);
   }
   function dispose(){
     scene.traverse(n=>{if(n.isInstancedMesh)n.dispose();});
     for(const item of new Set([...Object.values(geo),...mats,...textures]))item.dispose();
-    renderer.dispose();renderer.forceContextLoss();
+    light.shadow.dispose();renderer.dispose();renderer.forceContextLoss();
   }
   return {draw,arrange,note,dispose};
 }
@@ -280,7 +298,7 @@ export function stageView(ui,me,clock,phase){
     previous=t;scene.draw(clock(),phase(),focus,yaw);
   }
   if(scene)raf=requestAnimationFrame(frame);
-  return {view,arrange,cheer,note:(name,k,at)=>scene?.note(name,k,at),dispose(){
+  return {canvas:scene?canvas:null,view,arrange,cheer,note:(name,k,at)=>scene?.note(name,k,at),dispose(){
     stopped=true;cancelAnimationFrame(raf);clearTimeout(timer);scene?.dispose();
   }};
 }

@@ -51,3 +51,9 @@
   #sheet.jamPage.bigStage .desk .concertView{height:calc(100dvh - 142px)}
   #sheet.jamPage.bigStage .desk.capturing .concertView{height:calc(100dvh - 194px)}
 }
+
+.filmControls{display:flex;align-items:center;justify-content:center;gap:8px;grid-column:1/-1}
+.filmControls button{min-height:40px;font-size:13px}
+.filmControls .rolling{background:#a42a45}
+#sheet.bigStage .desk:not(.filming) .filmControls{display:none}
+#sheet.bigStage .desk.filming .concertView{height:calc(100dvh - 181px)}

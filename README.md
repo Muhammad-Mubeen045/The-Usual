@@ -1,11 +1,18 @@
 # The Usual
 
-**Riverlights Live • Android playtest 0.6** lets you perform with your own character, play music with friends and join the dance floor. The Android WebView playtest and browser have the new activities. The separate Unity project remains at the 0.3 prototype. There is no hosted public service or store listing.
+**Dusk • Android playtest 0.7** upgrades the playable WebGL 2 renderer in the Android app and browser. The separate Unity prototype is unchanged.
+
+## Try Dusk
+
+- Walk round the card table at sunset. Watch feet, knees, sleeves, moving shadows and reactions. Wave on the roof. If a friend waves back within two seconds, their jacket colour joins yours in a flight of lanterns. A practice partner joins automatically.
+- Open the phone icon → Weather. Try Night, then Rain. Walk past the reflections. Visit Coral Bay and Riverlights to see the moving water.
+- In Settings, tap the graphics value to cycle between High, Ultra and Battery saver. Ultra doubles the shadow map dimension and raises the pixel cap. Battery saver disables dynamic shadow maps and lowers resolution. Extra motion turns off idle and environmental motion when disabled.
+- Try Jam → Add band → Film stage. A second tap on Stop filming ends the clip early. Save video exports a WebM file, including synthesised music. Ask friends before filming. Save before closing Jam. The other recording control keeps a separate WAV. On WebViews without canvas capture and VP8/Opus recording, use Record and Save WAV.
 
 ## Try a live performance
 
 1. **On one phone**, tap **Jam → Add band**. These practice partners are simulated. Pick Dhol and alternate Dha and Dhin, or drag across Keys. Your character holds the selected instrument. The practice musicians play in time with your tempo.
-2. **With friends**, use the local server setup below and join the same private roof with the 0.6 server and clients. The room has six places in total, shared by musicians and spectators. Open **Jam** from any district or the Riverlights stage. Choose **Join and play** or **Watch & dance**. The screen lists the players and their parts. The host controls tempo.
+2. **With friends**, use the local server setup below and join the same private roof with the 0.7 server and clients. The room has six places in total, shared by musicians and spectators. Open **Jam** from any district or the Riverlights stage. Choose **Join and play** or **Watch & dance**. The screen lists the players and their parts. The host controls tempo.
 3. **From the floor**, choose Sway, Bhangra, Bounce or Clap. Send Love, Fire or Encore and look for your name over the stage. Tap **Expand** for a bigger view, then **Shrink** to restore the controls. Drag the stage to turn the camera. **Close-up** follows one musician or dancer, **Next view** changes the subject and **Wide** shows everyone. Tap **Take the stage** to play. Moving to the floor pauses your loop and returning restores it in the same session.
 4. **For the best view**, use landscape on a WebGL 2 device. Audio mode keeps the pads and audience controls when 3D is unavailable. The stage is a dedicated concert view, separate from free walking. Your local avatar uses your saved appearance. Friends see the detailed look only if sharing is enabled. The hands animate notes from the selected instrument. Loops for previously selected instruments can still sound as backing tracks.
 
@@ -29,9 +36,9 @@
 
 In connected play, choose **Friends → Friends & mail**, open an accepted friend's conversation and select **Hide a letter**. Choose the place, text and delivery time. After the timer ends, your friend opens the thread, taps **Find letter**, then confirms travel. A private room can be created for them if they are alone. Tap the distance clue to walk to the site, then open the letter. The sender can already be offline. The server must be running. A completed concert also unlocks a music postcard button in this thread. These postcards carry 24 note choices and a destination, with no audio or gallery upload.
 
-## Try version 0.6 on Android
+## Try version 0.7 on Android
 
-1. Install **The_Usual_0.6.apk** on Android 9 or newer. The distributed playtest is signed to update the 0.5 package. A build signed with another key cannot update it. Keep local photos you care about elsewhere before removing an app.
+1. Install **The_Usual_0.7.apk** on Android 9 or newer. Open **The Usual Dusk**. This separately signed package keeps your 0.6 installation intact. Local photos, progress, accounts stored on a previous laptop and recordings are not transferred automatically. Keep the original installation for your old saves. A recent Android System WebView with WebGL 2 is needed for 3D.
 2. Open **Photo avatar → Choose photo**. Pick one well-lit front-facing portrait in JPEG, PNG or WebP format under 10 MB. Drag the preview to rotate it. Adjust the haircut, jaw, clothing and accessories, then tap **Wear this look**. The app processes the picture on this device. Friends see your detailed style only if you enable the sharing checkbox. Manual creation works without a picture.
 3. Select **City → Visit Market Square** or tap a numbered destination. Tap a street to walk, steer with the pad, drag to orbit and pinch to zoom. Select **Motor club → Drive** and choose a vehicle. Use **City → Time trial → Race** for the eleven-gate course. Fast travel puts you back on foot. Choose a vehicle at the start if needed.
 4. Tap the phone icon for poses, a virtual camera, your home, weather, timed notes, sports and records. Enable **Settings → Music · Market lights** with sound on to hear the instrumental. Use Battery saver on a slower device.
@@ -96,6 +103,7 @@ npm run test:browser
 npm run test:travel
 node tests/river.mjs
 npm run test:roof
+node tests/worlds.mjs
 dotnet run --project tests/dotnet/RulesCheck.csproj
 ```
 
@@ -103,6 +111,13 @@ The last command requires .NET 8. For an existing Chromium executable set CHROME
 
 ## Alternative Android practice build
 
-On Linux with JDK 17+, Android SDK platform 36, build tools 36.0.0, Python 3, OpenSSL and zip, set ANDROID_HOME, install Node 24, run npm ci, then run `bash tools/build-playtest.sh`. The result is **build/test/The_Usual_0.6.apk**. Local test signing material lives under private/. Never publish those keys. The 0.2, 0.3, 0.4, 0.5 and 0.6 test APKs use pk.theusual.game.explore.playtest and install alongside 0.1 with a fresh local profile. Preserve the old app to keep its saved data. Future updates to this ID require the same private signing key.
+On Linux with JDK 17+, Android SDK platform 36, build tools 36.0.0, Python 3, OpenSSL and zip, set ANDROID_HOME, install Node 24, run npm ci, then run `bash tools/build-playtest.sh`. The result is **build/test/The_Usual_0.7.apk**. Local test signing material lives under private/. Never publish those keys. Version 0.7 uses pk.theusual.game.dusk.playtest. The 0.6 test used pk.theusual.game.explore.playtest. Future updates for the same package require its original private signing key. The source archive omits signing material. Use your own stable signing setup for distribution.
 
 Read [security and privacy](SECURITY.md) before using a hosted server. No real credentials, signing keys or hosted database belong in this repository.
+
+
+## Test the archive
+
+After building, run `node tests/apk.mjs` with CHROME_BIN, FFmpeg, ffprobe and unzip available. It loads files from inside the APK with the Android asset origin and content policy in Chromium. A test message channel stands in for Android document selection. The test checks both media streams and decodes the file. It does not run Java or test a physical phone.
+
+For a reproducible graphics preview, `node tools/dusk-preview.mjs` exports 240 frames and a game-generated soundtrack to build/preview. This is an offline render at a fixed timestep. It is not a phone frame rate measurement.

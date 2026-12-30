@@ -69,6 +69,7 @@ export function rooms(auth,notify,dispatch=()=>{}) {
     const host=r.players[0]===me;
     const offer=me.offer?.until>Date.now()&&r.players.some(v=>v.id===me.offer.source)?{id:me.offer.id,from:me.offer.from}:null;
     return {
+      lanterns:r.lanterns?.at+10000>Date.now()?r.lanterns:null,
       host,offer,jam:jamView(r,me),reads:readView(r.reads,me.name),songs:r.songs,serverTime:Date.now(), code:host?r.code:null, until:host?r.until:null,
       players:r.players.map(({name,x,y,seat,look,wave,avatar,ride,pose,posed,lastTrip})=>({name,x,y,seat,look,wave,avatar,ride,pose,posed,lastTrip})),
       chat:r.chat.map(({id,name,text})=>({id,name,text})),notice:r.notice,
@@ -239,7 +240,18 @@ export function rooms(auth,notify,dispatch=()=>{}) {
         }
         Object.assign(p,allowed);break;
       }
-      case 'wave':p.wave=Date.now();break;
+      case 'wave':{
+        const now=Date.now();
+        p.wave=now;
+        const together=r.players.filter(v=>v.wave&&v.wave>=now-2800&&!inTown(unpack(v.x,v.y).z));
+        if(together.length>=2&&together.includes(p)&&!r.race){
+          if(!r.lanterns||now-r.lanterns.at>12000)
+            r.lanterns={at:now,colors:together.map(v=>v.look)};
+          else if(now-r.lanterns.at<1700&&together.length>r.lanterns.colors.length)
+            r.lanterns.colors=together.map(v=>v.look);
+        }
+        break;
+      }
       case 'race':{
         if(r.players.some(a=>inTown(unpack(a.x,a.y).z)))fail(409,'Meet on the rooftop for Kite Run.');
         if(r.players.length<2||r.board||r.game||r.race?.target)fail(409,'Need two players and a free roof.');

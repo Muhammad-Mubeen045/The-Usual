@@ -72,10 +72,17 @@ export function rig(look,value,performing=false){
   const top=joint(body,0,.84,0),head=joint(top,0,.89,.025);
   const size=1+(a.height-2)*.044,wide=1+(a.build-2)*.069;body.scale.set(wide,size,wide);
   head.scale.set((1+.045*(a.width-2))/wide,1/size,1/wide);
-  part(top,0,.31,0,.55,.69,.332,jacket);
+  part(top,0,.318,0,.528,.65,.321,jacket);
+  part(top,0,.01,0,.53,.067,.322,jacket);
+  if(a.top===0||a.top===3){
+    for(const side of [-1,1]){
+      part(top,side*.168,.131,.163,.093,.018,.019,jeans).rotation.z=side*.75;
+      sphere(top,side*.14,.603,.123,.248,.141,.146,jacket).rotation.z=side*.53;
+    }
+  }
   if(a.top===2)part(top,0,-.065,0,.595,.58,.39,jacket);
   if(a.top===0||a.top===3){
-    part(top,0,.316,.164,.183,.6,.048,a.top===0?white:jeans);
+    part(top,0,.316,.16,.13,.6,.048,a.top===0?white:jeans);
     part(top,0,.59,-.08,.57,.232,.47,jacket);
     for(const s of [-1,1])part(top,s*.126,.496,.187,.018,.21,.018,white);
   }else for(let n=0;n<3;n++)part(top,0,.53-n*.084,.17,.025,.025,.02,white);
@@ -100,17 +107,19 @@ export function rig(look,value,performing=false){
     }else sphere(head,-.074,.249,.123,.389,.176,.198,h).rotation.z=.235;
   }
   if(a.beard===1||a.beard===2){
-    part(head,0,-.175,.06,jaw+.008,a.beard===1?.128:.206,.352,h);
-    for(const s of [-1,1])part(head,s*(jaw*.5-.016),-.084,.081,.056,.175,.235,h);
+    sphere(head,0,-.155,.036,jaw+.01,a.beard===1?.189:.28,.38,h);
+    for(const s of [-1,1])sphere(head,s*(jaw*.5-.024),-.077,.064,.081,.22,.262,h);
   }
   if(a.beard>=2)part(head,0,-.072,.232,.171,.034,.024,h);
   part(head,0,-.109,.229,.121+(a.mouth-2)*.017,.017,.018,'#733636');
   sphere(head,0,-.018,.222,.059+(a.nose-2)*.008,.082,.059,face);
-  const arms=[],legs=[];
+  const arms=[],legs=[],knees=[],feet=[],eyes=[],elbows=[];
   for(const s of [-1,1]){
     const ex=s*(.092+.008*(a.eyes-2));
-    sphere(head,ex,.043,.211,.066,.049,.032,white);
-    sphere(head,ex,.043,.232,.035,.041,.022,'#211a29');
+    for(const eye of [sphere(head,ex,.043,.211,.066,.049,.032,white),
+      sphere(head,ex,.043,.232,.035,.041,.022,'#211a29'),sphere(head,ex-.006,.051,.242,.009,.009,.008,white)]){
+      eye.userData.open=eye.scale.y;eyes.push(eye);
+    }
     part(head,ex,.111+.011*(a.brows-2),.213,.097,.019,.023,h).rotation.z=-s*.11;
     sphere(head,s*.236,.009,-.012,.085,.142,.081,face);
     if(a.glasses){
@@ -121,20 +130,28 @@ export function rig(look,value,performing=false){
     }
     if(!performing){
       const arm=joint(top,s*.305,.54,0);arms.push(arm);
-      part(arm,0,-.209,0,.176,.52,.23,jacket);
-      part(arm,0,-.456,.013,.146,.141,.156,a.top===1?face:jeans);
-      sphere(arm,0,-.576,.028,.153,.207,.166,face);
-      if(a.extra===1&&s===-1)part(arm,0,-.481,.015,.172,.069,.197,'#dcb661');
+      part(arm,0,-.119,0,.185,.337,.218,jacket);
+      const elbow=joint(arm,0,-.264,0);elbows.push(elbow);
+      part(elbow,0,-.107,0,.157,.287,.183,a.top===1?face:jacket);
+      part(elbow,0,-.226,.003,.164,.063,.176,a.extra===1&&s===-1?'#dea95b':jeans);
+      sphere(elbow,0,-.326,.018,.131,.195,.156,face);
+      sphere(elbow,-s*.047,-.306,.075,.052,.106,.068,face);
     }
     const leg=joint(body,s*.136,.83,0);legs.push(leg);
-    part(leg,0,-.346,0,.238,.714,.281,a.top===2?white:jeans);
-    part(leg,0,-.698,.054,.24,.169,.383,white);
-    part(leg,0,-.784,.054,.249,.075,.397,'#bf9b8b');
+    const trousers=a.top===2?white:jeans;
+    part(leg,0,-.156,0,.234,.445,.273,trousers);
+    const knee=joint(leg,0,-.351,0);knees.push(knee);
+    part(knee,0,-.137,0,.207,.391,.236,trousers);
+    const foot=joint(knee,0,-.35,0);feet.push(foot);
+    part(foot,0,.003,.054,.224,.169,.383,white);
+    part(foot,0,-.083,.054,.234,.075,.397,'#bf9b8b');
+    part(foot,0,.038,.132,.224,.043,.091,jacket);
+    for(let lace=0;lace<2;lace++)part(foot,0,.085,.105+lace*.044,.129,.013,.02,white);
     if(a.extra===2)sphere(head,s*.248,.045,-.021,.138,.207,.203,jacket);
   }
   if(a.glasses)part(head,0,.063,.253,.07,.022,.026,jeans);
   if(a.extra===3)part(top,0,.314,-.232,.421,.556,.229,'#71413a');
-  return {body,top,head,arms,legs,parts,size,part,joint,face,jacket,style:a};
+  return {body,top,head,arms,legs,elbows,knees,feet,eyes,parts,size,part,joint,face,jacket,style:a};
 }
 
 export function studio({el,p,row,button,show,sheet,prefs,submit,tell,reset}){

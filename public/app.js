@@ -43,6 +43,7 @@ function tell(s) {
   n.textContent=s;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,3350);
 }
 function show(title,key,...children){
+  stopRain();
   if(sheet.open)sheet.dispatchEvent(new Event('replace'));
   mode=key;sheet.querySelector('h2').textContent=title;
   panel.replaceChildren(...children);
@@ -58,10 +59,47 @@ function save(){
   $('sound').replaceChildren(icon(prefs.sound?'sound':'muted'));
 }
 save();
-let audio,studioActive=false;
+let audio,studioActive=false,noiseBuffer,drizzle,wetSound=false,nextStep=0;
+// Local Foley stays outside the concert recorder's audio bus.
+function surfaceSounds(now){
+  if(!audio||studioActive||!prefs.sound||document.hidden||sheet.open||board.open)return;
+  const pos=position(me);
+  const wet=!!prefs.wet&&!tripAt(pos.z);
+  if(!wet&&!me.walking&&!wetSound)return;
+  if(!noiseBuffer){
+    noiseBuffer=audio.createBuffer(1,24000,24000);
+    const samples=noiseBuffer.getChannelData(0);
+    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+  }
+  const at=audio.currentTime;
+  if(wet!==wetSound){
+    wetSound=wet;
+    if(wet){
+      const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
+      src.buffer=noiseBuffer;src.loop=true;filter.type='lowpass';filter.frequency.value=2900;
+      gain.gain.value=0;gain.gain.setTargetAtTime(.036,at,.28);
+      src.connect(filter).connect(gain).connect(audio.destination);src.start();drizzle={src,gain};
+    }else stopRain();
+  }
+  if(me.walking&&!me.ride&&now>nextStep){
+    const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();
+    src.buffer=noiseBuffer;filter.type='lowpass';filter.frequency.value=wet?980:inTown(pos.z)?610:360;
+    gain.gain.setValueAtTime(.15,at);gain.gain.exponentialRampToValueAtTime(.0001,at+.112);
+    src.connect(filter).connect(gain).connect(audio.destination);src.start(at,Math.random()*.8,.12);
+    nextStep=now+(inTown(pos.z)?205:239);
+  }
+}
+function stopRain(){
+  if(!drizzle)return;
+  const at=audio.currentTime;
+  drizzle.gain.gain.setTargetAtTime(0,at,.04);
+  drizzle.src.stop(at+.24);drizzle=null;wetSound=false;
+}
+window.addEventListener('pagehide',stopRain);
 const playerMusic=new Audio();
 playerMusic.preload='none';playerMusic.loop=true;playerMusic.volume=.25;
 function music(){
+  if(studioActive||!prefs.sound||document.hidden)stopRain();
   if(studioActive||!prefs.music||!prefs.sound||document.hidden){playerMusic.pause();return;}
   if(!playerMusic.src)playerMusic.src='/market.wav';
   if(playerMusic.paused)playerMusic.play().catch(()=>{});
@@ -139,6 +177,13 @@ try{
     if(site){Object.assign(me,pack(site.dx,site.dz),{angle:Math.PI});updateHud();}
   }
 }catch{}
+function launchLights(colors,age){
+  me.lanterns={colors,start:performance.now()-age};
+  if(age<1500&&!town()){
+    tell('Lanterns for '+colors.length+' · Wave together to light the roof');
+    tone(784,180,true);setTimeout(()=>tone(988,210),180);setTimeout(()=>tone(1175,240),360);
+  }
+}
 function wave(p){p.waving=performance.now()+1700;}
 function speak(p,text){
   if(!p)return;
@@ -147,7 +192,15 @@ function speak(p,text){
 $('wave').onclick=()=>{
   tone(620,115,true);wave(me);
   if(room)send('wave');
-  else setTimeout(()=>{if(!room&&people[1])wave(people[1]);},550);
+  else {
+    const original=me;
+    setTimeout(()=>{
+      if(room||!people[1]||me!==original)return;
+      wave(people[1]);
+      if(!town()&&!solo&&!(me.lanterns?.start+12000>performance.now()))
+        launchLights([me.look,people[1].look],0);
+    },550);
+  }
 };
 let prev=0,stickId;
 function launchKites(){
@@ -402,6 +455,7 @@ function frame(now){
     }).finally(()=>syncing=false);
   }
   if(!trial)chase(now);driving(now);
+  surfaceSounds(now);
   scene.render(people,me,now,prefs.motion,board.open,room?.race?.target||solo?.target);
 }
 requestAnimationFrame(frame);
@@ -498,6 +552,9 @@ function syncRoom(next){
   });
   me=people.find(p=>p.name===user);
   if(!me){practice();return;}
+  if(next.lanterns&&next.lanterns.at!==old?.lanterns?.at)
+    launchLights(next.lanterns.colors,next.serverTime-next.lanterns.at);
+  else if(next.lanterns&&me.lanterns)me.lanterns.colors=next.lanterns.colors;
   jam.sync(next);
   if(next.race?.target&&old?.race?.id!==next.race.id){beginRun();tell('Kite Run · Catch five gold kites!');}
   if(next.race&&old?.race?.id===next.race.id&&old.race.caught<next.race.caught){
@@ -690,8 +747,8 @@ function settings(){
     const toggle=button(prefs[key]?'On':'Off',()=>{prefs[key]=!prefs[key];if(key==='sound')travel.stop();save();music();settings();},prefs[key]?'teal':'');
     return row(el('span',title),toggle);
   });
-  options.push(row(el('span','Graphics'),button(prefs.quality==='high'?'High':'Battery saver',()=>{
-    prefs.quality=prefs.quality==='high'?'eco':'high';save();resize();settings();
+  options.push(row(el('span','Graphics'),button(({high:'High',ultra:'Ultra',eco:'Battery saver'})[prefs.quality],()=>{
+    prefs.quality=({high:'ultra',ultra:'eco',eco:'high'})[prefs.quality]||'high';save();resize();settings();
   })),button(user?'Account · '+user:'Sign in or create account',crew));
   if(user)options.push(button('Privacy controls',contacts.privacy),button('Delete account',()=>{
     const [label,pass]=field('Confirm your passphrase','password','Passphrase','current-password');
@@ -701,7 +758,7 @@ function settings(){
   options.push(button('Clear local data',()=>show('Clear saved items?','erase',
     p('Removes local photos, your saved avatar, capsules, last Jam take, songs, skill records, replays, decorations and preferences for this profile.'),
     button('Clear this device',async()=>{try{await forgetTakes();}catch{return tell('Could not clear music storage. Please retry.');}for(const k of Object.keys(localStorage))if(k.startsWith('theusual-')||k==='usual-prefs')localStorage.removeItem(k);location.reload();},'danger'),
-    button('Cancel',settings))),privacy(),el('small','THE USUAL    /    0.6 · Live at Riverlights playtest'));
+    button('Cancel',settings))),privacy(),el('small','THE USUAL    /    0.7 · Dusk playtest'));
   show('Settings','settings',...options);
 }
 $('settings').onclick=settings;

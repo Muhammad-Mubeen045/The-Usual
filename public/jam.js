@@ -1,6 +1,6 @@
 import {stageView} from './concert.js';
 import {sample,keyOK,emptyBar,demoBar,kits,rate,makeWav,maxSeconds} from './synth.js';
-import {exportWav} from './media.js';
+import {exportWav,filmStage,exportFilm} from './media.js';
 const dbKey='usual-music-v1';
 function recent(op,take){
   return new Promise((resolve,reject)=>{
@@ -38,7 +38,7 @@ export function liveJam(ui){
     const online=!!room;
     if(online){
       show('Join jam','joinJam',el('h3',room.jam?'Your friends are playing':'Start a jam for this room'),
-        p('Everyone who joins can hear and save the group’s instrument mix. No voice, text or microphone is recorded.'),
+        p('Everyone who joins can hear the mix and save short videos of the stage and your avatar. No voice, text or microphone is recorded.'),
         button('Join and play',()=>start(startKit,true,onPlay),'gold'),
         button('Watch & dance',()=>start(startKit,true,onPlay,true),'teal'),button('Cancel',()=>sheet.close()));
     }else start(startKit,false,onPlay);
@@ -351,15 +351,58 @@ export function liveJam(ui){
       },'teal'));
     }
     unlock();
+    let film=null,clip=null,arming=false;
+    const filmLine=el('div','','filmControls');
+    const saveClip=button('Save video',async()=>{
+      if(!clip||copying)return;
+      copying=true;saveClip.disabled=true;
+      try{setInfo(await exportFilm(clip));}catch(e){setInfo(e.message);}
+      finally{copying=false;refresh();}
+    },'teal');
+    const shoot=button('Film stage · 15 s',async()=>{
+      if(film){film.stop();return;}
+      if(recording||arming||copying||ended)return;
+      if(!prefs.sound||playback)return setInfo('Turn on sound and stop replay before filming.');
+      if(online&&!joined)return setInfo('Wait for the room to connect.');
+      arming=true;refresh();
+      try{
+        await ctx.resume();
+        if(online)await send('record',{active:true});
+        if(ended||document.hidden){
+          if(online&&!ended)send('record',{active:false}).catch(()=>{});
+          return;
+        }
+        film=filmStage(performanceView.canvas,ctx,compress,blob=>{
+          film=null;
+          if(ended)return;
+          if(online)send('record',{active:false}).catch(()=>{});
+          if(blob)clip=blob;
+          shoot.textContent='Film stage · 15 s';shoot.classList.remove('rolling');
+          node.classList.remove('filming');
+          setInfo(blob?'Clip ready. Save it before leaving Jam.':'Video unavailable. You can still record a WAV.');
+          refresh();
+        });
+        if(!film){
+          if(online)send('record',{active:false}).catch(()=>{});
+          return setInfo('This device cannot film the stage. Try Record for WAV.');
+        }
+        shoot.textContent='Stop filming';shoot.classList.add('rolling');node.classList.add('filming');
+        setInfo('Filming the stage and instruments only. Tap again to stop.');
+      }catch{setInfo('Could not start the recording. Try again.');}
+      finally{arming=false;refresh();}
+    });
+    filmLine.append(shoot,saveClip);
+    filmLine.hidden=!performanceView.canvas;
     const rec=button('Record',async()=>{
+      if(film||arming)return;
       if(recording)return finishTake();
       if(!prefs.sound)return setInfo('Unmute sound before recording.');
       if(online&&!joined)return setInfo('Wait for the room to connect.');
       if(playback)playback.stop();
       try{await ctx.resume();}catch{return setInfo('Tap a pad to start sound first.');}
-      if(ended||recording||document.hidden)return;
+      if(ended||recording||film||arming||document.hidden)return;
       recording={start:ctx.currentTime,notes:[]};rec.classList.add('rolling');node.classList.add('capturing');
-      rec.textContent='Stop 0:00';listen.disabled=download.disabled=true;
+      rec.textContent='Stop 0:00';refresh();
       setInfo('Recording instruments on this phone · 2 min max');
       if(online)send('record',{active:true}).catch(()=>{if(recording){finishTake();setInfo('Could not start a room recording. Rejoin Jam.');}});
     },'recordKey');
@@ -382,7 +425,13 @@ export function liveJam(ui){
       try{setInfo(await exportWav(latest.bytes));}catch(e){setInfo(e.message);}
       finally{copying=false;download.disabled=!!recording;}
     },'saveWav');
-    function refresh(){listen.disabled=download.disabled=!latest||!!recording;}
+    function refresh(){
+      const video=!!film||arming;
+      rec.disabled=video;
+      listen.disabled=download.disabled=!latest||!!recording||video;
+      shoot.disabled=arming||!!recording;
+      saveClip.hidden=!clip;saveClip.disabled=copying||video||!!recording;
+    }
     function finishTake(){
       if(!recording)return;
       const r=recording;recording=null;
@@ -403,12 +452,12 @@ export function liveJam(ui){
     }
     recordLine.append(rec,listen,download);
     guide.append(label,el('small','16 steps'));
-    const instructions=el('small','Drag the camera or tap Close-up to follow a friend. Watch pauses your loop. Record replaces your last take. Instruments only, never voices.','jamGuide');
-    node.append(performanceView.view,strip,members,instruments,deck,dances,modeLine,recordLine,info,controls,guide,stepsRow,section,instructions);
+    const instructions=el('small','Drag the camera or tap Close-up to follow a friend. Watch pauses your loop. Record replaces the last WAV. Film stage captures avatars and music. Ask friends before saving a clip.','jamGuide');
+    node.append(performanceView.view,strip,members,instruments,deck,dances,modeLine,recordLine,filmLine,info,controls,guide,stepsRow,section,instructions);
     if(!online)node.append(button('Play with friends',ui.crew,'teal findFriends'));
     function end(){
       if(ended)return;
-      ended=true;performanceView.dispose();finishTake();clearInterval(timer);clearInterval(lease);clearTimeout(flushId);clearTimeout(changeId);
+      ended=true;film?.stop();clip=null;performanceView.dispose();finishTake();clearInterval(timer);clearInterval(lease);clearTimeout(flushId);clearTimeout(changeId);
       sheet.removeEventListener('close',end);sheet.removeEventListener('replace',end);
       document.removeEventListener('visibilitychange',visibility);
       if(playback)playback.stop();mix.disconnect();compress.disconnect();
@@ -417,7 +466,7 @@ export function liveJam(ui){
       sheet.classList.remove('jamPage','bigStage');ui.background(false);
     }
     function visibility(){
-      if(document.hidden){finishTake();if(playback)playback.stop();}
+      if(document.hidden){film?.stop();finishTake();if(playback)playback.stop();}
       else if(ctx.state!=='running')ctx.resume().catch(()=>{});
     }
     show('Riverlights Live','jam',node);

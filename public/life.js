@@ -32,7 +32,8 @@ export function createLife(ui){
         else{pose('salute',a);go('salute');}
       })));
     }
-    show('Actions','actions',grid(actions),el('h3','Nearby friends'),...(rows.length?rows:[p('Walk closer to a friend for a high five.')]));
+    actions.Wave=()=>{sheet.close();document.getElementById('wave').click();};
+    show('Actions','actions',grid(actions),p('On the roof, wave within two seconds of a friend. Each person adds six lanterns in their jacket colour.'),el('h3','Nearby friends'),...(rows.length?rows:[p('Walk closer to a friend for a high five.')]));
   }
   function atmosphere(){
     const set=(time,wet)=>{prefs.hour=time;prefs.wet=wet;save();scene.weather?.(time,wet);sheet.close();};

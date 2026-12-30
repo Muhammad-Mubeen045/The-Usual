@@ -6,11 +6,11 @@ android {
         applicationId 'pk.theusual.game'
         minSdk 28
         targetSdk 36
-        versionCode 6
-        versionName '0.6.0'
+        versionCode 7
+        versionName '0.7.0'
     }
     buildTypes {
-        debug { applicationIdSuffix '.explore.playtest' }
+        debug { applicationIdSuffix '.dusk.playtest' }
     }
     sourceSets { main { assets.srcDirs = ['../../public'] } }
     compileOptions {

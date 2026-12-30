@@ -131,6 +131,24 @@ export function riverArt(t,{add,box,shine,cyl,ball,bake,texture}){
     const a=tau*j/96;
     box(4.7*Math.cos(a),.065,12+4.7*Math.sin(a),.11,.018,.26,j%3?gold:'#fc907d',0,-a,0,true);
   }
+  // Move long reflections independently from the bank geometry.
+  const current={value:0};
+  const waterMat=new T.ShaderMaterial({
+    uniforms:{current},vertexShader:`varying vec2 bank;
+      void main(){bank=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 bank;uniform float current;
+      void main(){
+        float x=bank.x,y=bank.y;
+        float a=sin(y*3.+x*.22+current*2.)+sin(y*5.7+sin(x*.6+current)-current);
+        float light=pow(max(0.,cos(x*.48+.36*a)),8.);
+        vec3 c=mix(vec3(.014,.067,.17),vec3(.1,.3,.48),.48+.22*a);
+        c+=light*mix(vec3(.43,.21,.09),vec3(.05,.36,.54),.5+.5*sin(x*.113))*(.71+.28*a);
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const surface=new T.Mesh(new T.PlaneGeometry(415,415),waterMat);
+  surface.rotation.x=-Math.PI/2;surface.position.y=-.787;root.add(surface);
   const wheels=[];
   for(const [x,z,r] of [[-9,-30,9],[-74,67,15]]){
     cyl(x,r*.6,z,1.24,r*1.2,1.24,ink);
@@ -147,6 +165,7 @@ export function riverArt(t,{add,box,shine,cyl,ball,bake,texture}){
     bake(wheel);
   }
   function animate(now,motion){
+    current.value=motion?now*.001:0;
     for(const wheel of wheels)wheel.rotation.z=motion?now*.0001:0;
   }
   return {root,sky,animate,fog:'#60477e',sun:1.4};

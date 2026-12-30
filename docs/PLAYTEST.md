@@ -1,12 +1,20 @@
-# The Usual 0.6 • What you can actually play
+# The Usual 0.7 • What you can actually play
 
 The Android playtest and the web client share one game. The Unity folder contains a separate, earlier native prototype. Both can talk to the local server for the base activities. Unity does not support trips, prediction rounds or new social tools. Use a separate room for Unity. Use two copies of the web client or Android playtest for the full social feature set.
+
+## Dusk phone checks
+
+1. Leave the 0.6 installation on the phone. Install 0.7, open The Usual Dusk in airplane mode and walk around the table. Compare High and Battery saver on the same phone. Rotate and pinch while walking. Check that the nameplates follow the characters.
+2. Turn on rain and change time. Check the deck, foot shadows, foliage and lanterns. Switch on Battery saver, turn off Extra motion and repeat. Rotate between portrait and landscape. Run a ten-minute session and check heat and dropped frames before recommending Ultra for that model.
+3. Wave together in a connected room. Try one wave alone, two within two seconds and another after twelve seconds. Confirm another room receives no lanterns.
+4. Play a practice concert. Film five seconds and export to local storage. Play back the file. Cancel the picker once and retry. Check the clip contains the stage and synthetic instruments only. Verify that Record and Save WAV still work. Repeat with friends and check the recording indicator.
+5. Close and reopen the app. Confirm that the video is gone from the session and any exported copy stays in the location you selected. Check the last WAV, a photo and your settings.
 
 | Activity | Android playtest and browser | Unity project |
 | --- | --- | --- |
 | Riverlights | 240 × 240 m festival district with nine stops, two solo rhythm games and a six-instrument hunt | No festival |
 | Live stage | Animated 3D performers, spectators, dance moves, camera controls and practice musicians. WebGL 2 required for the 3D scene | No live stage |
-| Jam | Solo or 2–6 private players. Six banks, eight sounds per bank, per-player loops, shared tempo and local WAV export | No Jam |
+| Jam | Solo or 2–6 private players. Six banks, eight sounds per bank, per-player loops, shared tempo and local WAV and short WebM stage export | No Jam |
 | Trips | Three additional 64 × 64 m walkable destinations with 15 landmarks and guided routes. Coral Bay, Pine Pass and Ember Fort are fictional settings | No trips |
 | Music | Three instruments per trip. Solo or shared room composition, stage effects, saved notes, music postcards and souvenirs on the rooftop railing | No music editor |
 | Read the Room | Two to six private players or pass a single phone. One question per participant. Choices revealed together | No prediction game |

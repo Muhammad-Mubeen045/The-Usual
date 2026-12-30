@@ -27,12 +27,13 @@ public final class MainActivity extends Activity {
     private static final String ASSETS = "appassets.androidplatform.net";
     private static final String HOME = "https://" + ASSETS + "/";
     private static final int PICK_IMAGE = 40;
-    private static final int PORTRAIT=41, SAVE_MUSIC=42;
+    private static final int PORTRAIT=41, SAVE_MEDIA=42;
     private static final int MAX_WAV=44+24000*2*120;
     private WebMessagePort port;
     private ByteArrayOutputStream upload;
     private int expected;
-    private byte[] pendingWav;
+    private boolean video;
+    private byte[] pendingFile;
     private boolean picking, writing;
     private WebView browser;
     private boolean development, showingError;
@@ -85,7 +86,7 @@ public final class MainActivity extends Activity {
                 if(endpoint!=port)return;
                 source=endpoint;
                 String text=msg.getData();
-                if(text==null||text.length()>49160||pendingWav!=null||picking||writing){
+                if(text==null||text.length()>49160||pendingFile!=null||picking||writing){
                     answer(source,"error:Phone picker is busy.");return;
                 }
                 try{
@@ -94,9 +95,10 @@ public final class MainActivity extends Activity {
                         pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("image/*");
                         picking=true;startActivityForResult(pick,PORTRAIT);return;
                     }
-                    if(text.startsWith("wav:")){
+                    if(upload==null&&(text.startsWith("wav:")||text.startsWith("vid:"))){
+                        video=text.startsWith("vid:");
                         int count=Integer.parseInt(text.substring(4));
-                        if(count<46||count>MAX_WAV||count%2!=0)throw new IllegalArgumentException();
+                        if(count<46||(video?count>8388608:(count>MAX_WAV||count%2!=0)))throw new IllegalArgumentException();
                         expected=count;upload=new ByteArrayOutputStream(count);answer(source,"ready");return;
                     }
                     if(text.startsWith("pcm:")&&upload!=null){
@@ -105,20 +107,23 @@ public final class MainActivity extends Activity {
                         upload.write(bytes,0,bytes.length);answer(source,"ready");return;
                     }
                     if("finish".equals(text)&&upload!=null&&upload.size()==expected){
-                        byte[] song=upload.toByteArray();upload=null;
-                        ByteBuffer h=ByteBuffer.wrap(song).order(ByteOrder.LITTLE_ENDIAN);
-                        if(h.getInt(0)!=0x46464952||h.getInt(4)!=expected-8||h.getInt(8)!=0x45564157
+                        byte[] payload=upload.toByteArray();upload=null;
+                        ByteBuffer h=ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
+                        if(video){
+                            if(h.getInt(0)!=0xa3df451a || !new String(payload,0,Math.min(128,expected),
+                                java.nio.charset.StandardCharsets.ISO_8859_1).contains("webm"))throw new IllegalArgumentException();
+                        }else if(h.getInt(0)!=0x46464952||h.getInt(4)!=expected-8||h.getInt(8)!=0x45564157
                             ||h.getInt(12)!=0x20746d66||h.getInt(16)!=16||h.getShort(20)!=1||h.getShort(22)!=1
                             ||h.getInt(24)!=24000||h.getInt(28)!=48000||h.getShort(32)!=2||h.getShort(34)!=16
                             ||h.getInt(36)!=0x61746164||h.getInt(40)!=expected-44)throw new IllegalArgumentException();
                         Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                        save.addCategory(Intent.CATEGORY_OPENABLE);save.setType("audio/wav");
-                        save.putExtra(Intent.EXTRA_TITLE,"The-Usual-"+System.currentTimeMillis()+".wav");
-                        pendingWav=song;startActivityForResult(save,SAVE_MUSIC);return;
+                        save.addCategory(Intent.CATEGORY_OPENABLE);save.setType(video?"video/webm":"audio/wav");
+                        save.putExtra(Intent.EXTRA_TITLE,"The-Usual-"+System.currentTimeMillis()+(video?".webm":".wav"));
+                        pendingFile=payload;startActivityForResult(save,SAVE_MEDIA);return;
                     }
                     throw new IllegalArgumentException();
                 }catch(RuntimeException ex){
-                    picking=false;pendingWav=null;upload=null;answer(source,"error:Cannot open this file. Try again.");
+                    picking=false;pendingFile=null;upload=null;answer(source,"error:Cannot open this file. Try again.");
                 }
             }
         });
@@ -232,19 +237,19 @@ public final class MainActivity extends Activity {
             if(uri==null||!picking){picking=false;answer(target,"cancel");return;}
             portrait(target,uri);return;
         }
-        if(code==SAVE_MUSIC){
-            final byte[] wav=pendingWav;pendingWav=null;
-            if(uri==null||wav==null){answer(target,"cancel");return;}
+        if(code==SAVE_MEDIA){
+            final byte[] bytes=pendingFile;pendingFile=null;
+            if(uri==null||bytes==null){answer(target,"cancel");return;}
             final Uri dest=uri;writing=true;
             new Thread(()->{
                 boolean ok=true;
                 try(OutputStream out=getContentResolver().openOutputStream(dest,"wt")){
                     if(out==null)throw new IOException();
-                    out.write(wav);out.flush();
+                    out.write(bytes);out.flush();
                 }catch(Exception ex){ok=false;}
-                final String status=ok?"saved":"error:Could not write the song. Pick a different folder.";
+                final String status=ok?"saved":"error:Could not write the file. Pick a different folder.";
                 runOnUiThread(()->{writing=false;answer(target,status);});
-            },"usual-wav").start();
+            },"usual-export").start();
             return;
         }
         if(code!=PICK_IMAGE||selection==null)return;
@@ -259,7 +264,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){browser.onPause();CookieManager.getInstance().flush();super.onPause();}
     @Override protected void onResume(){super.onResume();browser.onResume();}
     @Override protected void onDestroy(){
-        releasePort();pendingWav=null;
+        releasePort();pendingFile=null;
         if(selection!=null)selection.onReceiveValue(null);
         ((FrameLayout)browser.getParent()).removeView(browser);
         browser.destroy();super.onDestroy();

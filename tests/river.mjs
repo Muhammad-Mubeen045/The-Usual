@@ -40,7 +40,7 @@ try{
   await p.waitForTimeout(950);await p.locator('.recordKey').tap();
   await p.getByText(/notes · Save WAV/).waitFor();
   console.log('Stored');await p.reload();await tap('Jam');await tap('Replay');await tap('Stop replay');await close();
-  await tap('Settings');await tap('Clear local data');await tap('Clear this device');
+  await tap('Settings');await tap('Clear local data');await Promise.all([p.waitForEvent('load'),tap('Clear this device')]);
   await p.waitForSelector('#sheet:not([open])',{state:'attached'});
   await tap('Jam');await p.waitForTimeout(350);
   assert.ok(await p.getByText('Replay',{exact:true}).isDisabled());

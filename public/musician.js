@@ -220,8 +220,11 @@ export function musician(person){
     for(let i=0;i<2;i++){
       const s=i?1:-1;
       r.legs[i].rotation.z=s*(.08+(strong?.132*hop:0));
-      r.legs[i].rotation.x=strong?s*step*.265:0;
+      const bend=dancer&&motion?.08+hop*.24:0;
+      r.legs[i].rotation.x=(strong?s*step*.265:0)-bend*.5;
+      r.knees[i].rotation.x=bend;r.feet[i].rotation.x=-bend*.5;
     }
+    for(const eye of r.eyes)eye.scale.y=eye.userData.open*(motion?Math.min(1,.08+Math.abs((time+index*.63)%4.8-2)*15):1);
     return bob;
   };
   return r;
